@@ -1394,9 +1394,14 @@ td .badge {
 
 .kpi-channels li {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.3rem;
   margin: 0;
+}
+
+.kpi-channels li > span:first-child {
+  white-space: nowrap;
 }
 
 .kpi-channels .badge {
