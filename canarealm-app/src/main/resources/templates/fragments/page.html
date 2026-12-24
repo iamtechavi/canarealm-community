@@ -43,6 +43,7 @@
     <p class="nav-label" id="nav-admin">Administration</p>
     <ul class="nav-list" aria-labelledby="nav-admin">
       <li><a th:href="@{/settings}" th:attr="aria-current=${active == 'settings'} ? 'page' : null"><i class="pi pi-fw pi-cog" aria-hidden="true"></i>Settings</a></li>
+      <li th:if="${page.undoHistory()}"><a th:href="@{/undo}" th:attr="aria-current=${active == 'undo'} ? 'page' : null"><i class="pi pi-fw pi-undo" aria-hidden="true"></i>Undo history</a></li>
       <li><a th:href="@{/licenses}" th:attr="aria-current=${active == 'licenses'} ? 'page' : null"><i class="pi pi-fw pi-book" aria-hidden="true"></i>Third-party licenses</a></li>
     </ul>
     <div class="sidebar-foot">
@@ -112,7 +113,7 @@
 
 <time th:fragment="when(at)" th:datetime="${fmt.iso(at)}" th:text="${fmt.time(at)}">2026-12-21 06:32:50 UTC</time>
 
-<p th:fragment="flash" class="message" role="status" th:if="${message != null}" th:text="${message}">Done.</p>
+<p th:fragment="flash" class="message" role="status" th:if="${message != null}" th:classappend="${messageStyle != null} ? 'message-' + ${messageStyle}" th:text="${message}">Done.</p>
 
 <nav th:fragment="pager(pager, label)" aria-label="Pages" class="pager" th:if="${pager.total() > pager.size()}">
   <a th:if="${pager.newer()}" th:href="${pager.link(pager.page() - 1)}" rel="prev"><i class="pi pi-angle-left" aria-hidden="true"></i>Newer</a>

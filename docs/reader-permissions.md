@@ -7,6 +7,10 @@ was measured on **Keycloak 26.8.3** in the lab ([`docker/keycloak/`](../docker/k
 [`check-reader.sh`](../docker/keycloak/scripts/check-reader.sh) and one-off experiments.
 Source references are to tag `26.8.3` of https://github.com/keycloak/keycloak.
 
+The reader stays read-only in every edition. The Pro Undo, which writes the confirmed undo steps, uses a
+second, separate client with `manage-*` roles; never give those roles to the reader. The writer is described
+in [undo.md](undo.md#the-writer-account).
+
 ## Result
 
 | Setting on client `canarealm-reader` | Value |

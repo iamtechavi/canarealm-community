@@ -129,10 +129,15 @@ document.addEventListener("DOMContentLoaded", function () {
     link.addEventListener("click", function (event) {
       event.preventDefault();
       dialog.showModal();
-      var field = dialog.querySelector("textarea");
+      var field = dialog.querySelector("textarea, input:not([type=hidden])");
       if (field) {
         field.focus();
       }
+    });
+    dialog.querySelectorAll("[data-close]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        dialog.close();
+      });
     });
     dialog.addEventListener("close", function () {
       link.focus();

@@ -25,8 +25,12 @@ public class ClientCredentialsLogin {
     private final URI tokenUri;
 
     public ClientCredentialsLogin(RestClient http, KeycloakTarget target) {
+        this(http, URI.create(target.realmUri() + "/protocol/openid-connect/token"));
+    }
+
+    public ClientCredentialsLogin(RestClient http, URI tokenUri) {
         this.http = http;
-        this.tokenUri = URI.create(target.realmUri() + "/protocol/openid-connect/token");
+        this.tokenUri = tokenUri;
     }
 
     public TokenAnswer login(ClientCredentials client) {

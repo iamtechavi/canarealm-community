@@ -5,6 +5,7 @@ package com.canarealm.app.check;
 import com.canarealm.app.alert.AlertChannels;
 import com.canarealm.core.analysis.AnalysisStore;
 import com.canarealm.core.analysis.ChangeAnalyzer;
+import com.canarealm.core.analysis.FixNotes;
 import com.canarealm.core.config.KeycloakTarget;
 import com.canarealm.core.events.AdminEventReader;
 import com.canarealm.core.keycloak.KeycloakAdminApi;
@@ -18,6 +19,7 @@ import com.canarealm.core.snapshot.SnapshotStore;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,9 +66,11 @@ public class SnapshotConfiguration {
 
     @Bean
     ChangeAnalyzer changeAnalyzer(KeycloakTarget target, KeycloakAdminApi api, AnalysisStore store,
-            AlertChannels channels, ProblemProperties problems, RiskRules rules, Clock clock) {
+            AlertChannels channels, ProblemProperties problems, RiskRules rules, Clock clock,
+            ObjectProvider<FixNotes> fixNotes) {
         return new ChangeAnalyzer(target, new AdminEventReader(api), store, rules.rules(), channels.names(), clock,
-                Set.copyOf(problems.accepted()));
+                Set.copyOf(problems.accepted()), (change, problem) -> fixNotes.orderedStream()
+                        .map(note -> note.note(change, problem)).flatMap(Optional::stream).findFirst());
     }
 
     @Bean

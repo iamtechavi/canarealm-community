@@ -19,6 +19,7 @@ spring:
       - classpath:scheduler.yml
       - classpath:storage.yml
       - classpath:ui.yml
+      - optional:classpath:undo.yml
 
 server:
   port: 8190

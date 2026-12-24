@@ -14,6 +14,7 @@ import com.canarealm.app.web.Masking;
 import com.canarealm.app.web.ProStatus;
 import com.canarealm.app.web.RulesOverview;
 import com.canarealm.app.web.UiProperties;
+import com.canarealm.app.web.UndoOverview;
 import com.canarealm.app.web.security.AdminAccount;
 import com.canarealm.app.web.security.SignInMethod;
 import com.canarealm.core.CanarealmVersion;
@@ -42,6 +43,7 @@ public class SettingsController {
     private final ProStatus pro;
     private final ObjectProvider<CanaryOverview> canary;
     private final ObjectProvider<RulesOverview> rules;
+    private final ObjectProvider<UndoOverview> undo;
     private final RiskRules riskRules;
     private final ObjectProvider<AdminAccount> account;
     private final ObjectProvider<SignInMethod> signIn;
@@ -52,7 +54,8 @@ public class SettingsController {
             AlertProperties alerts, AlertChannels channels, UiProperties ui, ProStatus pro,
             ObjectProvider<CanaryOverview> canary, ObjectProvider<RulesOverview> rules, RiskRules riskRules,
             ObjectProvider<AdminAccount> account, ObjectProvider<SignInMethod> signIn, Environment environment,
-            Clock clock) {
+            Clock clock, ObjectProvider<UndoOverview> undo) {
+        this.undo = undo;
         this.target = target;
         this.scheduler = scheduler;
         this.problems = problems;
@@ -88,9 +91,15 @@ public class SettingsController {
 
     @GetMapping("/settings")
     String settings(Model model) {
-        model.addAttribute("sections", List.of(keycloak(), checks(), storage(), alerts(), canary(), rules(), accepted(),
-                signIn(),
-                license(), version()));
+        List<Section> sections = new ArrayList<>(List.of(keycloak(), checks(), storage(), alerts(), canary(), rules(),
+                accepted(), signIn()));
+        UndoOverview overview = undo.getIfAvailable();
+        if (pro.on(ProStatus.GUIDED_UNDO) && overview != null) {
+            sections.add(undo(overview));
+        }
+        sections.add(license());
+        sections.add(version());
+        model.addAttribute("sections", sections);
         model.addAttribute("title", "Settings");
         return "settings";
     }
@@ -201,6 +210,19 @@ public class SettingsController {
             }
         }
         return new Section("rules", "Risk rules", rows);
+    }
+
+    private Section undo(UndoOverview overview) {
+        List<Row> rows = new ArrayList<>();
+        rows.add(badge("Undo", overview.state(), "canarealm.undo.enabled", overview.on() ? "ok" : "neutral"));
+        rows.add(row("Writer client", overview.writerClientId().isEmpty() ? Masking.NOT_SET : overview.writerClientId(),
+                "canarealm.undo.writer.client-id"));
+        rows.add(row("Writer realm", overview.writerRealm() + (overview.writerRealmDefault() ? " (the watched realm)" : ""),
+                "canarealm.undo.writer.realm"));
+        rows.add(row("Writer secret", overview.secretSet() ? Masking.HIDDEN : Masking.NOT_SET + " (only needed for the Pro"
+                + " undo)", "canarealm.undo.writer.client-secret"));
+        rows.add(row("Writes to", overview.writesTo(), ""));
+        return new Section("undo", "Undo", rows);
     }
 
     private Section accepted() {

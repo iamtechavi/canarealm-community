@@ -10,6 +10,7 @@ public record ProStatus(boolean installed, String license, String warning, List<
     public static final String CHAT_ALERTS = "chat-alerts";
     public static final String SSO_AND_ROLES = "sso-and-roles";
     public static final String PRO_RULES = "pro-rules";
+    public static final String GUIDED_UNDO = "guided-undo";
 
     public record Feature(String key, String name, boolean on) {
     }

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome(${problemId != null} ? 'problems' : 'changes')}"></th:block>
+<main id="main" class="main" tabindex="-1" th:with="p=${preview}, cid=${preview.changeId()}">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <nav class="eyebrow" aria-label="Breadcrumb"><ol class="breadcrumb"><li>Monitoring</li><th:block th:if="${problemId != null}"><li><a th:href="@{/problems}">Problems</a></li><li><a th:href="@{/problems/{id}(id=${problemId})}" th:text="'Problem ' + ${problemId}">Problem 1</a></li></th:block><th:block th:if="${problemId == null}"><li><a th:href="@{/changes}">Changes</a></li><li><a th:href="@{/changes/{id}(id=${cid})}" th:text="'Change ' + ${cid}">Change 1</a></li></th:block><li><a th:href="@{'/changes/' + ${cid} + '/undo' + ${query}}">Undo</a></li><li aria-current="page">Confirm</li></ol></nav>
+      <h1 th:text="'Confirm the undo of change ' + ${cid}">Confirm the undo of change 1</h1>
+      <p class="page-sub">Canarealm checked the plan against Keycloak again just now. Nothing has changed yet.</p>
+    </div>
+  </div>
+  <p th:replace="~{fragments/page :: flash}"></p>
+  <div class="card form-card">
+    <form th:replace="~{undo/confirm-form :: undoform(${p}, ${once}, false)}"></form>
+  </div>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

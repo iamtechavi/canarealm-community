@@ -9,6 +9,7 @@ import com.canarealm.core.config.KeycloakTarget;
 import com.canarealm.core.config.KeycloakTarget.ClientCredentials;
 import com.canarealm.core.keycloak.KeycloakApiException;
 import com.canarealm.core.snapshot.CanonicalJson;
+import com.canarealm.core.snapshot.CheckOutcome;
 import com.canarealm.core.snapshot.CheckResult;
 import com.canarealm.core.snapshot.RealmNormalizer;
 import com.canarealm.core.snapshot.SecretMasker;
@@ -19,6 +20,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -128,5 +130,27 @@ class CheckRunnerTest {
         assertThat(seen).extracting(CheckResult::checkRunId).containsExactly(1L, 3L);
         assertThat(output).contains("A step after check 1 of realm 'shop' failed unexpectedly (java.lang.IllegalStateException)")
                 .contains("Check 2 of realm 'shop': unchanged");
+    }
+
+    @Test
+    void writesRunWhileOtherChecksWaitAndAreFollowedByACheckAndTheStepsAfterIt() {
+        List<CheckResult> seen = new ArrayList<>();
+        SnapshotRecorder recorder = new SnapshotRecorder(TARGET, () -> source.get().collect(),
+                new RealmNormalizer(new SecretMasker(List.of(SECRET))), database.store(), Clock.systemUTC());
+        CheckRunner hooked = new CheckRunner(recorder, TARGET, () -> List.of(seen::add));
+        hooked.run();
+
+        Optional<CheckRunner.AfterWrite<String>> written = hooked.afterWrite(() -> {
+            assertThat(recorder.check(Duration.ZERO)).isPresent();
+            source.set(() -> CanonicalJson.parse(REALM.replace("300", "600")));
+            return "written";
+        });
+
+        assertThat(written).hasValueSatisfying(result -> {
+            assertThat(result.value()).isEqualTo("written");
+            assertThat(result.check().outcome()).isEqualTo(CheckOutcome.CHANGED);
+            assertThat(result.check().changeId()).isEqualTo(1L);
+        });
+        assertThat(seen).extracting(CheckResult::checkRunId).containsExactly(1L, 3L);
     }
 }

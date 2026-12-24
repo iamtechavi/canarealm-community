@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="history(rows, caption)" class="card table-card" aria-labelledby="undo-history-h" th:unless="${rows.isEmpty()}">
+  <div class="card-head"><h2 id="undo-history-h" class="card-title">Undo history</h2><a class="more-link" th:href="@{/undo}">All undos</a></div>
+  <div class="table-scroll" role="region" th:attr="aria-label=${caption}" tabindex="0">
+    <table>
+      <caption class="visually-hidden" th:text="${caption}">Undo history of change 1</caption>
+      <thead><tr><th scope="col">Undo</th><th scope="col">Started</th><th scope="col">By</th><th scope="col" class="col-optional">Steps</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr th:each="row : ${rows}">
+          <th scope="row" class="nowrap"><a th:href="@{/undo/{id}(id=${row.run().id()})}" th:text="'Undo ' + ${row.run().id()}">Undo 1</a></th>
+          <td class="nowrap"><time th:datetime="${fmt.iso(row.run().startedAt())}" th:text="${fmt.time(row.run().startedAt())}">2026-12-24 10:31:02 UTC</time></td>
+          <td class="cell-who" th:text="${row.run().requestedBy()}">admin (administrator password)</td>
+          <td class="col-optional" th:text="${row.steps()}">2 of 2 steps written</td>
+          <td><strong class="badge" th:classappend="${'badge-' + row.badge()}" th:text="${row.label()}">Done</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+</body>
+</html>

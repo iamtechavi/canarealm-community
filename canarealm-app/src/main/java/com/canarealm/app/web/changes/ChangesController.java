@@ -3,15 +3,19 @@
 package com.canarealm.app.web.changes;
 
 import com.canarealm.app.storage.JdbcUiQueries;
+import com.canarealm.app.storage.JdbcUndoStore;
 import com.canarealm.app.storage.UiRows.ChangeDetail;
 import com.canarealm.app.storage.UiRows.ChangePage;
 import com.canarealm.app.storage.UiRows.SnapshotCounts;
+import com.canarealm.app.web.PageActions;
 import com.canarealm.app.web.Pages;
+import com.canarealm.app.web.undo.UndoController;
 import com.canarealm.core.config.KeycloakTarget;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -27,10 +31,15 @@ public class ChangesController {
 
     private final JdbcUiQueries queries;
     private final KeycloakTarget target;
+    private final JdbcUndoStore undo;
+    private final ObjectProvider<PageActions> actions;
 
-    public ChangesController(JdbcUiQueries queries, KeycloakTarget target) {
+    public ChangesController(JdbcUiQueries queries, KeycloakTarget target, JdbcUndoStore undo,
+            ObjectProvider<PageActions> actions) {
         this.queries = queries;
         this.target = target;
+        this.undo = undo;
+        this.actions = actions;
     }
 
     @GetMapping("/changes")
@@ -50,13 +59,17 @@ public class ChangesController {
     @GetMapping("/changes/{id}")
     String change(@PathVariable("id") long id, @RequestParam(name = "view", required = false) String view, Model model,
             HttpServletResponse response) {
-        Optional<ChangeDetail> detail = queries.realmId(target.url(), target.realm())
-                .flatMap(realm -> queries.changeDetail(realm, id));
+        Optional<Long> realm = queries.realmId(target.url(), target.realm());
+        Optional<ChangeDetail> detail = realm.flatMap(realmId -> queries.changeDetail(realmId, id));
         if (detail.isEmpty()) {
             return Pages.notFound(response, model, "There is no change " + id + " in this Canarealm.");
         }
         ChangeDetail change = detail.get();
         model.addAttribute("change", change);
+        PageActions pageActions = actions.getIfAvailable();
+        model.addAttribute("action", pageActions == null ? null : pageActions.forChange(id).orElse(null));
+        model.addAttribute("undoRuns", pageActions == null ? List.of()
+                : undo.runsForChange(realm.get(), id).stream().map(UndoController::row).toList());
         if (!change.formatChange()) {
             model.addAttribute("diff", SnapshotDiff.of(change.previousContent(), change.currentContent()).result());
         }

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome(${problemId != null} ? 'problems' : 'changes')}"></th:block>
+<main id="main" class="main" tabindex="-1" th:with="p=${preview}, cid=${preview.changeId()}">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <nav class="eyebrow" aria-label="Breadcrumb"><ol class="breadcrumb"><li>Monitoring</li><th:block th:if="${problemId != null}"><li><a th:href="@{/problems}">Problems</a></li><li><a th:href="@{/problems/{id}(id=${problemId})}" th:text="'Problem ' + ${problemId}">Problem 1</a></li></th:block><th:block th:if="${problemId == null}"><li><a th:href="@{/changes}">Changes</a></li><li><a th:href="@{/changes/{id}(id=${cid})}" th:text="'Change ' + ${cid}">Change 1</a></li></th:block><li aria-current="page">Undo</li></ol></nav>
+      <h1 th:text="'Undo change ' + ${cid}">Undo change 1</h1>
+      <p class="page-sub">Preview: nothing has changed in Keycloak yet. <th:block th:if="${p.checkedAt() != null}">Checked against realm <strong th:text="${p.realm()}">shop</strong> at <span class="mono" th:text="${p.keycloakUrl()}">http://localhost:8180</span>, <time th:replace="~{fragments/page :: when(${p.checkedAt()})}"></time>.</th:block><th:block th:if="${problemId != null}"> Opened from <a th:href="@{/problems/{id}(id=${problemId})}" th:text="'problem ' + ${problemId}">problem 1</a>; the undo covers all of <a th:href="@{/changes/{id}(id=${cid})}" th:text="'change ' + ${cid}">change 1</a>.</th:block></p>
+    </div>
+  </div>
+  <p th:replace="~{fragments/page :: flash}"></p>
+
+  <p class="banner banner-info" th:if="${p.runnable()}" th:text="${p.text()}">Keycloak still has what change 1 left behind, so Canarealm can undo it.</p>
+  <div class="banner banner-danger" th:if="${p.status().name() == 'REFUSED'}">
+    <p class="banner-title" th:text="${p.title()}">Canarealm cannot undo change 1 now.</p>
+    <p th:text="${p.text()}">For 1 of 2 steps, Keycloak no longer has what change 1 left behind.</p>
+    <p><a class="btn btn-outline btn-sm" th:href="@{'/changes/' + ${cid} + '/undo' + ${query}}"><i class="pi pi-refresh" aria-hidden="true"></i>Check again</a></p>
+  </div>
+  <div class="banner banner-neutral" th:if="${p.status().name() == 'NOTHING'}">
+    <p class="banner-title" th:text="${p.title()}">Nothing to undo here.</p>
+    <p th:text="${p.text()}">Nothing in change 1 can be undone from Canarealm.</p>
+  </div>
+  <div class="banner banner-neutral" th:if="${p.status().name() == 'NEEDS_WRITER'}">
+    <p class="banner-title" th:text="${p.title()}">Undo needs a writer account.</p>
+    <p th:text="${p.writerHelp()}">Canarealm's reader can only read, and Canarealm never writes with it.</p>
+    <p th:if="${p.rights() != null}" th:text="${p.text()}">Rights for this change: manage-clients and manage-realm.</p>
+  </div>
+
+  <section class="card" aria-labelledby="plan-h" th:unless="${p.steps().isEmpty()}">
+    <div class="card-head"><h2 id="plan-h" class="card-title"><i class="pi pi-undo" aria-hidden="true"></i><span th:text="${p.status().name() == 'READY'} ? 'What Canarealm will change' : 'What an undo would do'">What Canarealm will change</span></h2></div>
+    <p class="card-sub" th:text="${fmt.plural(p.steps().size(), 'step')} + ', in this order. Canarealm stops at the first step that fails.'">2 steps, in this order. Canarealm stops at the first step that fails.</p>
+    <ol class="change-items">
+      <li th:each="step : ${p.steps()}" th:id="'step-' + ${step.seq()}"><div class="change-item">
+        <p class="sentence"><span class="badge badge-neutral" th:text="'Step ' + ${step.seq()}">Step 1</span> <span th:text="${step.sentence()}">Remove role SALES_MANAGER from the realm scope mapping of client scope 'roles'</span><th:block th:if="${step.conflict()}"> <strong class="badge badge-danger">Conflict</strong></th:block><th:block th:if="${step.state() == 'already'}"> <span class="badge badge-outline">Already as before</span></th:block></p>
+        <p class="meta"><span th:text="'Undoes: ' + ${step.undoes()}">Undoes: Role SALES_MANAGER was added to the realm scope mapping of client scope 'roles'</span><th:block th:each="fix : ${step.fixes()}"> · fixes <a th:href="@{/problems/{id}(id=${fix.id()})}" th:text="'problem ' + ${fix.id()}">problem 1</a> <strong th:replace="~{fragments/page :: severity(${fix.severity()})}"></strong></th:block></p>
+        <p class="note" th:if="${step.note() != null}" th:text="${step.note()}">Deleting a role also takes it away from every user, group and client that has it.</p>
+        <p class="meta" th:text="${step.now()}">Now in Keycloak: as change 1 left it. Needs manage-clients.</p>
+      </div></li>
+    </ol>
+    <p class="card-actions" th:if="${p.deletions() > 0 or p.skipDeletions()}"><a class="btn btn-outline btn-sm" th:href="@{'/changes/' + ${cid} + '/undo' + ${otherQuery}}" th:text="${p.skipDeletions()} ? 'Include the deletions' : 'Leave out the deletions'">Leave out the deletions</a></p>
+  </section>
+
+  <section class="card" aria-labelledby="after-h" th:if="${p.after() != null}">
+    <div class="card-head"><h2 id="after-h" class="card-title">After the undo</h2></div>
+    <p th:text="${p.after()}">The realm should be as in snapshot 1 (hash 2f32a6bb0a16), before change 1.</p>
+  </section>
+
+  <section class="card" aria-labelledby="manual-h" th:unless="${p.manual().isEmpty()}">
+    <div class="card-head"><h2 id="manual-h" class="card-title"><i class="pi pi-wrench" aria-hidden="true"></i>Not undoable here</h2></div>
+    <ul class="change-items">
+      <li th:each="item : ${p.manual()}"><div class="change-item">
+        <p class="sentence"><span class="badge badge-outline">By hand</span> <span th:text="${item.sentence()}">Identity provider 'partner-oidc': setting 'config.clientSecret' was changed</span></p>
+        <p class="meta" th:text="'Not undoable here: ' + ${item.reason()}">Not undoable here: the value before is a secret, and Canarealm never stores secrets.</p>
+        <p class="prose" th:text="'Do it by hand: ' + ${item.how()}">Do it by hand: …</p>
+      </div></li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="writer-h" th:if="${p.writer() != null}">
+    <div class="card-head"><h2 id="writer-h" class="card-title"><i class="pi pi-key" aria-hidden="true"></i>Writer account</h2></div>
+    <dl class="facts">
+      <dt>Writes as</dt><dd>client <code th:text="${p.writer().clientId()}">canarealm-writer</code> of realm <strong th:text="${p.writer().realm()}">master</strong> (service account)</dd>
+      <dt>Changes</dt><dd th:text="${p.writer().writesTo()}">realm shop at http://localhost:8180</dd>
+      <dt th:if="${p.rights() != null}">Rights needed</dt><dd th:if="${p.rights() != null}" th:text="${p.rights()}">manage-clients, manage-realm</dd>
+      <dt>Signs in</dt><dd>only when you confirm, for this undo only; every read is done by the read-only reader</dd>
+      <dt>Recorded in</dt><dd>Canarealm's undo history and log, and Keycloak's admin events when they are on</dd>
+    </dl>
+  </section>
+
+  <p class="banner banner-danger" th:if="${p.weakenText() != null and p.status().name() != 'REFUSED'}" th:text="${p.weakenText()}">This undo makes realm shop less safe: it brings back problem 3, which change 1 fixed.</p>
+
+  <section class="card accept" aria-labelledby="confirm-h" th:if="${p.runnable()}">
+    <div class="card-head"><h2 id="confirm-h" class="card-title">Ready to undo</h2></div>
+    <p th:text="${p.readyText()}">Canarealm writes the 2 steps above to realm shop and then checks the realm again.</p>
+    <p class="card-actions">
+      <a th:href="@{'/changes/' + ${cid} + '/undo/confirm' + ${query}}" role="button" data-dialog="undo-dialog"><i class="pi pi-undo" aria-hidden="true"></i><span th:text="'Undo change ' + ${cid} + '…'">Undo change 1…</span></a>
+      <a th:href="${problemId != null} ? @{/problems/{id}(id=${problemId})} : @{/changes/{id}(id=${cid})}" role="button" class="secondary btn-text"><i class="pi pi-times" aria-hidden="true"></i>Cancel</a>
+    </p>
+  </section>
+  <dialog id="undo-dialog" aria-labelledby="undo-h-dialog" th:if="${p.runnable()}"
+          th:attr="aria-describedby=${'undo-intro-dialog' + (p.typedSteps().isEmpty() ? '' : ' undo-delete-dialog') + (p.realmConfirm() != null ? ' undo-weaken-dialog' : '')}">
+    <form th:replace="~{undo/confirm-form :: undoform(${p}, ${once}, true)}"></form>
+  </dialog>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

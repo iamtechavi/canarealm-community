@@ -373,10 +373,41 @@ token values), the schedule, the last token lifetime and the last 50 runs with t
 or errors and the problems they opened. Without a license the page explains the Pro feature instead, and
 in a build from the community source it says that the canary is not part of the build.
 
+### Undo (Pro)
+
+With a Canarealm Pro license that includes Undo, the page of a change has a card **Undo this change**, and
+the decision card of an open problem has **Undo…** next to **Accept…** (for a token canary problem it undoes
+the likely cause). The menu has **Undo history** under Administration.
+
+- `/changes/{id}/undo` is the preview: the steps in plain sentences with what each undoes and the problems
+  it fixes, what Keycloak has now (as the change left it, already as before, or a conflict), what cannot be
+  undone here and how to do it by hand, the writer account and the rights it needs. A conflict shows a red
+  banner and no confirmation. Without a writer account the page explains what to set up, and with a
+  plain-http Keycloak URL to another host it says why Undo is off.
+- **Undo change N…** opens a confirmation dialog; without JavaScript it is the page
+  `/changes/{id}/undo/confirm`. Deleting an object the change created, changing a client between public and
+  confidential, and an undo that makes the realm less safe again (shown as a red banner on the preview) need
+  a name typed exactly; Enter in the field confirms. A wrong name shows the page again with the reason (HTTP
+  400), and nothing is written.
+- The confirmation is a `POST` with the CSRF token and a single-use token (10 minutes, bound to the change,
+  its options and the plan). It goes to `/undo/{id}`, the result: each step's outcome, the check that
+  followed with its snapshot hash, the problems of the change and the canary run that followed. A step whose
+  answer did not come back is shown as unknown, never as "nothing changed", and written steps whose check
+  did not run are "Written, not checked yet". Sending the same form again shows the running undo or its
+  result. A refusal at the last moment (a conflict, an expired form, another undo still running) goes back
+  with its reason as a warning, and nothing is written.
+- `/undo` lists every undo, 25 per page. The change and problem pages show the undos that belong to them.
+
+Without the license, and in a build from the community source, there is no card, no button, no menu entry,
+and every undo URL answers 404. How Undo works and how to set up the writer is in [undo.md](undo.md).
+
 ### Settings `/settings`
 
 The effective configuration, read-only: Keycloak, checks, storage, alerts, token canary, risk rules,
-accepted problems, sign-in, license and version. The risk rules section lists the three free rules; with a
+accepted problems, sign-in, Undo (only with a Canarealm Pro license that includes it), license and version.
+The Undo section shows whether Undo is on (or why it is off), the writer client, its realm, its secret as
+"Set (hidden)" and where Undo writes ("Nothing: Undo is off" without a writer), with a link to the
+**Undo history**. The risk rules section lists the three free rules; with a
 Canarealm Pro license also the nine Pro rules and their lifetime limits with property names, without one a
 "Pro feature" row that names what they check ("Not in this build" in a build from the community source,
 where the license section says so too). Secrets are never shown: a secret is "Set (hidden)" or "Not set"
@@ -419,7 +450,7 @@ JavaScript, so the back button shows nothing after signing out. Only the third-p
 `/assets/vendor/<name>-<version>/` may be cached by the browser for a year
 (`Cache-Control: max-age=31536000, public, immutable`): their folder name changes with every new version.
 
-Every form (sign-in, sign-out, accept) carries a CSRF token, and htmx sends it as a header. A form that
+Every form (sign-in, sign-out, accept, and the confirmation of an undo) carries a CSRF token, and htmx sends it as a header. A form that
 was open too long answers "This form has expired. Go back, reload the page and try again." If the session
 behind the form has already ended (for example after 30 minutes without a request), the form leads to the
 sign-in page instead: "Your session ended. Sign in again.", or "You are signed out." for **Sign out**. When
@@ -457,8 +488,8 @@ in as `admin`.
 
 ## Not there yet
 
-- Undoing a change from the interface. Today the problem page says how to fix it in the Keycloak admin
-  console.
+- Undoing renames, re-creating deleted objects and restoring a whole earlier snapshot; the Undo preview
+  lists these with how to do them by hand (see [undo.md](undo.md#what-undo-does-not-put-back)).
 - Read-only users and separate roles for viewing, accepting and undoing. There is one administrator
   account, and with Keycloak sign-in one role for everything.
 - Signing out of Keycloak together with Canarealm: signing out ends the Canarealm session only.

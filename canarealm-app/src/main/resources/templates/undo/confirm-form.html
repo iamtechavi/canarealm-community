@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<form th:fragment="undoform(p, once, dialog)" method="post" th:action="@{/changes/{id}/undo(id=${p.changeId()})}" class="accept-form" th:with="suffix=${dialog} ? '-dialog' : ''">
+  <input type="hidden" name="once" th:value="${once}">
+  <input type="hidden" name="plan" th:value="${p.digest()}">
+  <input type="hidden" name="problem" th:if="${p.request().problemId() != null}" th:value="${p.request().problemId()}">
+  <input type="hidden" name="deletions" value="skip" th:if="${p.skipDeletions()}">
+  <div class="dialog-head">
+    <h2 class="dialog-title" th:id="'undo-h' + ${suffix}" th:text="'Undo change ' + ${p.changeId()} + '?'">Undo change 1?</h2>
+    <button th:if="${dialog}" type="button" data-close class="icon-btn dialog-close" aria-label="Close" title="Close"><i class="pi pi-times" aria-hidden="true"></i></button>
+  </div>
+  <div class="dialog-body">
+    <p th:id="'undo-intro' + ${suffix}" th:text="${p.intro()}">Canarealm signs in as client 'canarealm-writer' of realm master and writes these 2 steps to realm shop.</p>
+    <ol class="checklist checklist-plain">
+      <li th:each="step : ${p.writtenSteps()}" th:text="${step.sentence()}">Remove role SALES_MANAGER from the realm scope mapping of client scope 'roles'</li>
+    </ol>
+    <th:block th:unless="${p.typedSteps().isEmpty()}">
+      <p class="banner banner-warning" th:id="'undo-delete' + ${suffix}" th:text="${p.typedSteps().size() == 1} ? 'One step of this undo needs you to type a name to confirm it.' : ${p.typedSteps().size()} + ' steps of this undo need you to type a name to confirm them.'">This undo deletes 1 object that change 1 created. Type its name to confirm.</p>
+      <div class="field" th:each="step : ${p.typedSteps()}" th:with="field=${'confirm-' + step.seq()}, error=${errors.get('confirm-' + step.seq())}">
+        <label th:for="${field + suffix}" th:text="${step.confirmLabel()}">Type SALES_MANAGER to delete realm role SALES_MANAGER</label>
+        <input th:id="${field + suffix}" th:name="${field}" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false"
+               th:value="${typed.get(field)}"
+               th:aria-describedby="${error != null} ? ${field + '-hint' + suffix + ' ' + field + '-error' + suffix} : ${field + '-hint' + suffix}"
+               th:aria-invalid="${error != null} ? 'true' : null"
+               th:autofocus="${error != null}">
+        <small class="hint" th:id="${field + '-hint' + suffix}" th:text="${step.note() != null} ? ${step.note()} : 'Type it exactly as shown; upper and lower case matter.'">Deleting a role also takes it away from every user, group and client that has it.</small>
+        <p th:if="${error != null}" th:id="${field + '-error' + suffix}" class="message message-error" role="alert" th:text="${error}">Type SALES_MANAGER exactly as shown. Nothing was changed.</p>
+      </div>
+    </th:block>
+    <th:block th:if="${p.realmConfirm() != null}" th:with="error=${errors.get('confirm-realm')}">
+      <p class="banner banner-danger" th:id="'undo-weaken' + ${suffix}" th:text="${p.weakenText()}">This undo makes realm shop less safe.</p>
+      <div class="field">
+        <label th:for="'confirm-realm' + ${suffix}" th:text="'Type the realm name, ' + ${p.realmConfirm()} + ', to confirm'">Type the realm name, shop, to confirm</label>
+        <input th:id="'confirm-realm' + ${suffix}" name="confirm-realm" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false"
+               th:value="${typed.get('confirm-realm')}"
+               th:aria-describedby="${error != null} ? ${'confirm-realm-error' + suffix} : null"
+               th:aria-invalid="${error != null} ? 'true' : null"
+               th:autofocus="${error != null}">
+        <p th:if="${error != null}" th:id="'confirm-realm-error' + ${suffix}" class="message message-error" role="alert" th:text="${error}">Type the realm name exactly as shown: shop. Nothing was changed.</p>
+      </div>
+    </th:block>
+  </div>
+  <div class="dialog-actions">
+    <button th:if="${dialog}" type="button" data-close class="secondary btn-text"><i class="pi pi-times" aria-hidden="true"></i>Cancel</button>
+    <a th:unless="${dialog}" th:href="@{'/changes/' + ${p.changeId()} + '/undo' + ${p.request().query()}}" role="button" class="secondary btn-text"><i class="pi pi-times" aria-hidden="true"></i>Cancel</a>
+    <button type="submit"><i class="pi pi-undo" aria-hidden="true"></i><span th:text="'Undo change ' + ${p.changeId()}">Undo change 1</span></button>
+  </div>
+</form>
+</body>
+</html>

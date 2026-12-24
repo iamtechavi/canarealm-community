@@ -46,6 +46,16 @@ public class CheckRunner implements Runnable {
                 .isPresent();
     }
 
+    public <T> Optional<AfterWrite<T>> afterWrite(Supplier<T> writes) {
+        Optional<AfterWrite<T>> done = recorder.exclusive(RECHECK_WAIT,
+                () -> new AfterWrite<>(writes.get(), check(recorder::check).orElse(null)));
+        done.map(AfterWrite::check).ifPresent(this::afterCheck);
+        return done;
+    }
+
+    public record AfterWrite<T>(T value, CheckResult check) {
+    }
+
     private Optional<CheckResult> check(Supplier<Optional<CheckResult>> check) {
         try {
             Optional<CheckResult> result = check.get();

@@ -242,6 +242,31 @@ class SnapshotRecorderTest {
     }
 
     @Test
+    void exclusiveWorkHoldsBackOtherChecksButMayRunItsOwnCheck() throws Exception {
+        source.set(realm());
+        CountDownLatch working = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+
+        CompletableFuture<Optional<CheckResult>> exclusive = CompletableFuture.supplyAsync(() -> recorder
+                .exclusive(Duration.ofSeconds(5), () -> {
+                    working.countDown();
+                    await(release);
+                    return recorder.check().orElseThrow();
+                }));
+        assertThat(working.await(5, TimeUnit.SECONDS)).isTrue();
+        Optional<CheckResult> other = recorder.check();
+        Optional<String> waited = recorder.exclusive(Duration.ofMillis(50), () -> "never");
+        release.countDown();
+
+        assertThat(other).isEmpty();
+        assertThat(waited).isEmpty();
+        assertThat(exclusive.get(5, TimeUnit.SECONDS)).hasValueSatisfying(
+                result -> assertThat(result.outcome()).isEqualTo(CheckOutcome.CHANGED));
+        assertThat(store.checkRuns()).hasSize(1);
+        assertThat(recorder.check()).isPresent();
+    }
+
+    @Test
     void theListenerGetsEveryStoredSnapshotWithThePreviousContentAndTheIndex() {
         List<StoredChange> received = new ArrayList<>();
         SnapshotRecorder listening = new SnapshotRecorder(TARGET, source,

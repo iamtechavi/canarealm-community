@@ -99,6 +99,20 @@ class PagesIT {
     }
 
     @Test
+    void withoutAnUndoModuleThereIsNoUndoAnywhere() throws Exception {
+        assertThat(html(get("/changes/" + ids.change()))).doesNotContain("Undo this change").doesNotContain("Undo…")
+                .doesNotContain("Undo history");
+        assertThat(html(get("/problems/" + ids.danger()))).doesNotContain("Undo…").doesNotContain("undo it");
+        assertThat(html(get("/settings"))).doesNotContain("canarealm.undo");
+        for (String path : List.of("/changes/" + ids.change() + "/undo", "/changes/" + ids.change() + "/undo/confirm",
+                "/undo", "/undo/1")) {
+            mvc.perform(get(path).with(ADMIN)).andExpect(status().isNotFound());
+        }
+        mvc.perform(post("/changes/" + ids.change() + "/undo").param("once", "x").with(ADMIN).with(csrf()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void hugePageNumbersShowAnEmptyPageInsteadOfAnError() throws Exception {
         assertThat(html(get("/problems").param("page", "2000000000"))).contains("<h1>Problems</h1>");
         assertThat(html(get("/changes").param("page", String.valueOf(Integer.MAX_VALUE)))).contains("<h1>Changes</h1>");

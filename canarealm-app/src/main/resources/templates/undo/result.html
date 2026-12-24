@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('undo')}"></th:block>
+<main id="main" class="main" tabindex="-1" th:with="r=${result}, run=${result.run()}">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <nav class="eyebrow" aria-label="Breadcrumb"><ol class="breadcrumb"><li>Administration</li><li><a th:href="@{/undo}">Undo history</a></li><li aria-current="page" th:text="'Undo ' + ${run.id()}">Undo 1</li></ol></nav>
+      <p class="badges"><strong class="badge" th:classappend="${'badge-' + r.badge()}" th:text="${r.label()}">Done</strong></p>
+      <h1 th:text="'Undo ' + ${run.id()}">Undo 1</h1>
+      <p class="page-sub">Undo of <a th:href="@{/changes/{id}(id=${run.changeId()})}" th:text="'change ' + ${run.changeId()}">change 1</a><th:block th:if="${run.problemId() != null}"> from <a th:href="@{/problems/{id}(id=${run.problemId()})}" th:text="'problem ' + ${run.problemId()}">problem 1</a></th:block>, started by <span th:text="${run.requestedBy()}">admin (administrator password)</span> at <time th:replace="~{fragments/page :: when(${run.startedAt()})}"></time><th:block th:if="${run.finishedAt() != null}">, ended <time th:datetime="${fmt.iso(run.finishedAt())}" th:text="${fmt.clock(run.finishedAt())}">10:31:04 UTC</time></th:block>.</p>
+    </div>
+  </div>
+  <p th:replace="~{fragments/page :: flash}"></p>
+  <p class="banner" th:classappend="${'banner-' + r.bannerStyle()}" th:text="${r.banner()}">Done. Keycloak has the settings from before change 1 again.</p>
+
+  <section class="card" aria-labelledby="steps-h">
+    <div class="card-head"><h2 id="steps-h" class="card-title">Steps</h2></div>
+    <ol class="change-items">
+      <li th:each="step : ${r.steps()}" th:id="'step-' + ${step.seq()}"><div class="change-item">
+        <p class="sentence"><span class="badge badge-neutral" th:text="'Step ' + ${step.seq()}">Step 1</span> <span th:text="${step.sentence()}">Remove role SALES_MANAGER from the realm scope mapping of client scope 'roles'</span></p>
+        <p class="meta"><strong class="badge" th:classappend="${'badge-' + step.badge()}" th:text="${step.label()}">Done</strong> <span th:text="${step.line()}">Written at 10:31:03 UTC and checked.</span></p>
+      </div></li>
+    </ol>
+  </section>
+
+  <section class="card" aria-labelledby="check-h" th:unless="${run.running()}">
+    <div class="card-head"><h2 id="check-h" class="card-title"><i class="pi pi-sync" aria-hidden="true"></i>Check after the undo</h2></div>
+    <ul class="checklist checklist-plain">
+      <li th:if="${run.resultSnapshotId() != null}"><span th:text="'The check after the undo found snapshot ' + ${run.resultSnapshotId()} + ' (hash '">The check after the undo found snapshot 3 (hash </span><code th:text="${fmt.hash(run.resultHash())}">2f32a6bb0a16</code><span th:text="${r.same()} ? '), the same as snapshot ' + ${r.previousSnapshotId()} + ' before change ' + ${run.changeId()} + '.' : '). It is not the same as snapshot ' + ${r.previousSnapshotId()} + ' before change ' + ${run.changeId()} + ', ' + ${r.notSame()} + '.'">), the same as snapshot 1 before change 1.</span><th:block th:if="${run.resultChangeId() != null}"> <a th:href="@{/changes/{id}(id=${run.resultChangeId()})}" th:text="'Change ' + ${run.resultChangeId()}">Change 2</a> records the undo.</th:block></li>
+      <li th:if="${run.resultSnapshotId() == null and run.checkMessage() != null}" th:text="${run.checkMessage()}">The check after the undo failed.</li>
+      <li th:if="${run.resultSnapshotId() == null and run.checkMessage() == null}">No check ran after this undo. The next scheduled check records the state of the realm.</li>
+      <li th:each="canary : ${r.canary()}"><a th:href="@{'/canary#run-' + ${canary.id()}}" th:text="'Canary run ' + ${canary.id()}">Canary run 5</a> ran after the undo: <strong class="badge" th:classappend="${'badge-' + canary.badge()}" th:text="${canary.label()}">passed</strong></li>
+      <li th:each="problem : ${r.problems()}"><a th:href="@{/problems/{id}(id=${problem.id()})}" th:text="'Problem ' + ${problem.id()}">Problem 1</a> <strong th:replace="~{fragments/page :: severity(${problem.severity()})}"></strong> is <strong class="badge" th:classappend="${'badge-' + problem.badge()}" th:text="${problem.label()}">FIXED</strong><span th:if="${problem.reason() != null}" th:text="': ' + ${problem.reason()} + '.'">: undone in Canarealm by admin (administrator password), undo 1.</span></li>
+    </ul>
+  </section>
+
+  <details class="card details-card">
+    <summary>Technical details</summary>
+    <dl class="facts">
+      <dt>Writer</dt><dd>client <code th:text="${run.writerClientId()}">canarealm-writer</code> of realm <span th:text="${run.writerRealm()}">master</span></dd>
+      <dt>Plan</dt><dd><code th:text="'sha256:' + ${#strings.substring(run.planDigest(), 0, 12)} + '…'">sha256:3f9a…</code>, <span th:text="${fmt.plural(run.stepCount(), 'step')}">2 steps</span></dd>
+      <dt th:if="${run.resultCheckRunId() != null}">Check run</dt><dd th:if="${run.resultCheckRunId() != null}" th:text="${run.resultCheckRunId()}">7</dd>
+      <dt th:if="${run.errorMessage() != null}">Error</dt><dd th:if="${run.errorMessage() != null}" class="mono" th:text="${run.errorMessage()}">—</dd>
+    </dl>
+  </details>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

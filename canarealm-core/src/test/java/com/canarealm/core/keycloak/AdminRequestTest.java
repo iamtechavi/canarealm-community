@@ -55,4 +55,12 @@ class AdminRequestTest {
     void rejectsBlankSegments() {
         assertThatIllegalArgumentException().isThrownBy(() -> AdminRequest.of("clients", " "));
     }
+
+    @Test
+    void rejectsDotSegmentsThatAServerWouldResolveToAnotherPath() {
+        assertThatIllegalArgumentException().isThrownBy(() -> AdminRequest.of("clients", "c1", "roles", ".."));
+        assertThatIllegalArgumentException().isThrownBy(() -> AdminRequest.of("roles", "."));
+        assertThat(AdminRequest.of("roles", "...").relativePath()).isEqualTo("/roles/...");
+        assertThat(AdminRequest.of("roles", ".hidden").relativePath()).isEqualTo("/roles/.hidden");
+    }
 }

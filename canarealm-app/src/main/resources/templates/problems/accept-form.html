@@ -4,7 +4,7 @@
 <form th:fragment="acceptform(problem, reason, error, dialog)" method="post" th:action="@{/problems/{id}/accept(id=${problem.id()})}" class="accept-form" th:with="suffix=${dialog} ? '-dialog' : ''">
   <div class="dialog-head">
     <h2 class="dialog-title" th:id="'accept-h' + ${suffix}" th:text="'Accept problem ' + ${problem.id()} + '?'">Accept problem 1?</h2>
-    <button th:if="${dialog}" type="submit" formmethod="dialog" formnovalidate class="icon-btn dialog-close" aria-label="Close" title="Close"><i class="pi pi-times" aria-hidden="true"></i></button>
+    <button th:if="${dialog}" type="button" data-close class="icon-btn dialog-close" aria-label="Close" title="Close"><i class="pi pi-times" aria-hidden="true"></i></button>
   </div>
   <div class="dialog-body">
     <p th:id="'accept-intro' + ${suffix}">Accept a problem when the change is intended. Canarealm closes it as <strong>accepted</strong> and sends no "fixed" alert. The current setting becomes the accepted state: if it changes again later, Canarealm opens a new problem.</p>
@@ -23,7 +23,7 @@
     </div>
   </div>
   <div class="dialog-actions">
-    <button th:if="${dialog}" type="submit" formmethod="dialog" formnovalidate class="secondary btn-text"><i class="pi pi-times" aria-hidden="true"></i>Cancel</button>
+    <button th:if="${dialog}" type="button" data-close class="secondary btn-text"><i class="pi pi-times" aria-hidden="true"></i>Cancel</button>
     <a th:unless="${dialog}" th:href="@{/problems/{id}(id=${problem.id()})}" role="button" class="secondary btn-text"><i class="pi pi-times" aria-hidden="true"></i>Cancel</a>
     <button type="submit"><i class="pi pi-check" aria-hidden="true"></i><span th:text="'Accept problem ' + ${problem.id()}">Accept problem 1</span></button>
   </div>

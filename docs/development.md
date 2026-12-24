@@ -84,8 +84,10 @@ fixtures in `canarealm-app/src/testFixtures/java` (`H2TestDatabase`, `MutableClo
   subject prefix, partial delivery), `alert.OutboxSenderTest` (the doubling retry delay, giving up, no
   overlapping runs, a sent mail that cannot be marked), `alert.AlertPropertiesTest` (defaults, address and
   sender checks), `storage.JdbcNotificationOutboxTest` (due order with the alert before its "fixed" e-mail,
-  retries, batch size) and `storage.JdbcAnalysisStoreTest` (resource index, failed analyses, accepted
-  problems, one open problem per subject).
+  retries, batch size), `storage.JdbcAnalysisStoreTest` (resource index, failed analyses, accepted
+  problems, one open problem per subject) and `storage.JdbcUndoStoreTest` (the undo audit: one running
+  undo per realm, every step kept, a finished record cannot be finished again, running ones are marked
+  as interrupted at startup).
 - `ArchitectureTest` (app) checks that the core uses only the JDK and Jackson and never the app, that the
   app uses only its own libraries, the core and itself (so it never names an extension module), that no
   class outside the core and the app is on the app's test class path, that only `com.canarealm.app.alert`
@@ -93,7 +95,9 @@ fixtures in `canarealm-app/src/testFixtures/java` (`H2TestDatabase`, `MutableClo
   channels or the web interface, that the edition defaults in `com.canarealm.app.edition` are an
   auto-configuration that the web interface does not know, that only the web interface uses Spring
   Security, that controllers live only in `com.canarealm.app.web`, that the health probe uses only
-  `java.base`, and that packages have no cycles. A control test checks that the same kind of rules do
+  `java.base`, that the app never writes to Keycloak (no `PUT`, `PATCH`, `DELETE` or other method through
+  `RestClient`, the JDK HTTP client or `HttpURLConnection`, no `RestTemplate` or `WebClient`, the only
+  `POST`s being the token request and the alert webhook), and that packages have no cycles. A control test checks that the same kind of rules do
   report real dependencies. `edition.EditionAutoConfigurationTest` checks the "not in this build" default
   and that a status from an extension module replaces it.
 - App unit tests for the canary and chat ports: `storage.JdbcCanaryStoreTest` (runs, failures, canary problems and
@@ -145,8 +149,15 @@ fixtures in `canarealm-app/src/testFixtures/java` (`H2TestDatabase`, `MutableClo
     sign-in page without the realm, every page with seeded incident data
     (`web.UiFixtures`, with a hostile mapper name that must come out escaped, and an admin user id and IP
     address that must never appear), the accept flow without any new notification row, the settings page
-    without secrets, the placeholders of the Pro features in a build without them, and the password that
-    is generated and logged exactly once.
+    without secrets, the placeholders of the Pro features in a build without them (and no Undo anywhere:
+    no card, no menu entry, 404 for every undo URL), and the password that is generated and logged exactly
+    once.
+  - `web.UndoPagesIT` serves the Undo pages with a stand-in for the extension module's plan and writes,
+    without Keycloak: the actions on the change and problem pages, the preview with its escaped values,
+    the conflict and no-writer pages, the confirmation dialog and the page without JavaScript, the typed
+    names (a wrong one gives 400 and changes nothing), the predicted-weakening banner, CSRF, the single-use
+    confirmation and a second submit, and the result and history pages, including a step whose answer did
+    not come back and written steps that were not checked yet.
   - `keycloak.KeycloakHttpClientIT` points the real `KeycloakAdminApi` bean at a small local HTTP server
     (the JDK's `com.sun.net.httpserver`). It checks what really goes over the wire: HTTP/1.1 without an
     `Upgrade` header, one cached reader token, a 302 that is not followed, and a read timeout taken from

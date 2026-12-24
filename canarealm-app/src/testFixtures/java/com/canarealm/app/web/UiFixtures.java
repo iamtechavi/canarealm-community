@@ -53,9 +53,9 @@ public final class UiFixtures {
     }
 
     public static void clear(JdbcClient jdbc) {
-        for (String table : List.of("canary_failure", "notification", "problem_change_item", "problem", "canary_run",
-                "change_item_event", "change_event", "change_item", "change", "check_run", "snapshot_resource", "snapshot",
-                "realm")) {
+        for (String table : List.of("undo_step", "undo_run", "canary_failure", "notification", "problem_change_item",
+                "problem", "canary_run", "change_item_event", "change_event", "change_item", "change", "check_run",
+                "snapshot_resource", "snapshot", "realm")) {
             jdbc.sql("DELETE FROM " + table).update();
         }
     }

@@ -60,7 +60,14 @@ class EditionAutoConfigurationTest {
                 .contains("canarealm.alerts.telegram.enabled is true, but this build has no Pro module, so the setting"
                         + " has no effect")
                 .contains("canarealm.ui.oidc.enabled is true, but this build has no Pro module")
-                .doesNotContain("canarealm.alerts.slack.enabled is true");
+                .doesNotContain("canarealm.alerts.slack.enabled is true")
+                .doesNotContain("writer account");
+
+        EditionAutoConfiguration.logStartup(ProStatus.notInThisBuild(), new MockEnvironment()
+                .withProperty("canarealm.undo.writer.client-id", "canarealm-writer")
+                .withProperty("canarealm.undo.writer.client-secret", "writer-secret-for-edition-test"));
+        assertThat(output).contains("canarealm.undo.writer.client-id is set, but this build has no Pro module, so"
+                + " Canarealm never uses the writer account").doesNotContain("writer-secret-for-edition-test");
     }
 
     @Test

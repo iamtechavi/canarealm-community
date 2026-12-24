@@ -19,6 +19,8 @@ public class EditionAutoConfiguration {
     static final List<String> PRO_SWITCHES = List.of("canarealm.alerts.telegram.enabled",
             "canarealm.alerts.slack.enabled", "canarealm.ui.oidc.enabled");
 
+    static final String UNDO_WRITER = "canarealm.undo.writer.client-id";
+
     private static final Logger log = LoggerFactory.getLogger(EditionAutoConfiguration.class);
 
     @Bean
@@ -42,6 +44,10 @@ public class EditionAutoConfiguration {
             if (environment.getProperty(property, Boolean.class, false)) {
                 log.warn("{} is true, but this build has no Pro module, so the setting has no effect", property);
             }
+        }
+        if (!environment.getProperty(UNDO_WRITER, "").isBlank()) {
+            log.warn("{} is set, but this build has no Pro module, so Canarealm never uses the writer account",
+                    UNDO_WRITER);
         }
     }
 }

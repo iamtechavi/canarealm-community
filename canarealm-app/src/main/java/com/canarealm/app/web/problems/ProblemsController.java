@@ -6,15 +6,18 @@ import com.canarealm.app.alert.AlertProperties;
 import com.canarealm.app.check.RiskRules;
 import com.canarealm.app.storage.JdbcAnalysisStore;
 import com.canarealm.app.storage.JdbcUiQueries;
+import com.canarealm.app.storage.JdbcUndoStore;
 import com.canarealm.app.storage.JdbcUiQueries.ProblemFilter;
 import com.canarealm.app.storage.UiRows.Problem;
 import com.canarealm.app.storage.UiRows.ProblemDetail;
 import com.canarealm.app.storage.UiRows.ProblemFilterCounts;
 import com.canarealm.app.storage.UiRows.ProblemPage;
 import com.canarealm.app.web.Formats;
+import com.canarealm.app.web.PageActions;
 import com.canarealm.app.web.Pages;
 import com.canarealm.app.web.ProStatus;
 import com.canarealm.app.web.security.SignedInUser;
+import com.canarealm.app.web.undo.UndoController;
 import com.canarealm.core.config.KeycloakTarget;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Clock;
@@ -25,6 +28,7 @@ import java.util.Locale;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -51,9 +55,14 @@ public class ProblemsController {
     private final RiskRules rules;
     private final ProStatus pro;
     private final Formats formats;
+    private final JdbcUndoStore undo;
+    private final ObjectProvider<PageActions> actions;
 
     public ProblemsController(JdbcUiQueries queries, JdbcAnalysisStore analysis, KeycloakTarget target,
-            AlertProperties alerts, RiskRules rules, ProStatus pro, Clock clock) {
+            AlertProperties alerts, RiskRules rules, ProStatus pro, Clock clock, JdbcUndoStore undo,
+            ObjectProvider<PageActions> actions) {
+        this.undo = undo;
+        this.actions = actions;
         this.queries = queries;
         this.analysis = analysis;
         this.target = target;
@@ -105,6 +114,11 @@ public class ProblemsController {
         model.addAttribute("ruleOffReason", pro.installed() ? "the Pro risk rules need a Canarealm Pro license"
                 : "the Pro risk rules are not part of this build");
         model.addAttribute("history", history(detail.get()));
+        PageActions pageActions = actions.getIfAvailable();
+        model.addAttribute("action", pageActions == null || !shown.open() ? null
+                : pageActions.forProblem(id).orElse(null));
+        model.addAttribute("undoRuns", pageActions == null ? List.of() : realmId()
+                .map(realm -> undo.runsForProblem(realm, id)).orElse(List.of()).stream().map(UndoController::row).toList());
         model.addAttribute("maxAttempts", alerts.sender().maxAttempts());
         model.addAttribute("minReason", MIN_REASON);
         model.addAttribute("maxReason", MAX_REASON);

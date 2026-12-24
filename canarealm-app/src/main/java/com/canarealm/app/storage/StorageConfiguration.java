@@ -34,6 +34,11 @@ public class StorageConfiguration {
     }
 
     @Bean
+    JdbcUndoStore undoStore(JdbcClient jdbc, PlatformTransactionManager transactionManager) {
+        return new JdbcUndoStore(jdbc, new TransactionTemplate(transactionManager));
+    }
+
+    @Bean
     JdbcNotificationOutbox notificationOutbox(JdbcClient jdbc) {
         return new JdbcNotificationOutbox(jdbc);
     }

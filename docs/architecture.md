@@ -36,6 +36,7 @@ without Spring, Keycloak or a database.
 | `canary.CanaryTokenSource`: one fresh token per call | `keycloak.KeycloakCanaryTokenSource` (app) | lambdas signing test tokens (Pro module tests) |
 | `canary.KeySetSource`: the realm's JWKS as text | `keycloak.KeycloakKeySetSource` (app) | lambdas (Pro module tests) |
 | `canary.CanaryStore`: canary runs, the open canary problem, the latest change and the likely cause in a window, the number of changes in it, saving a run with its problems and notifications in one transaction | `storage.JdbcCanaryStore` (app) | an in-memory store (Pro module tests) |
+| `analysis.FixNotes`: an optional note for a problem that a change fixes, put in front of its reason | none in the open code (`FixNotes.NONE`); the Pro undo supplies one | lambdas in `ChangeAnalyzerTest` |
 
 ```
 CheckScheduling -> CheckRunner -> SnapshotRecorder -> SnapshotSource (RealmCollector -> KeycloakAdminApi)
@@ -122,6 +123,8 @@ the closed Pro module. These open classes are the ports and hooks they use:
 | `storage.JdbcCanaryStore`, `storage.ProblemRows` | app | Canary runs and failures; problem rows and notifications shared with `JdbcAnalysisStore` |
 | `check.AfterCheck` | app | A step that runs after each scheduled check; the Pro module's canary uses it to run after a stored change |
 | `check.ExtraRules`, `check.RiskRules` | app | Rules supplied by an extension module; the list of rules that run (the free rules plus the extra ones), logged at startup and used by the analyzer and the pages |
+| `check.CheckRunner.afterWrite` | app | Runs a piece of work while scheduled checks wait (the recorder's lock, `SnapshotRecorder.exclusive`), then one check and the steps after it; the Pro undo writes its steps through it |
+| `storage.JdbcUndoStore`, `storage.UndoRows` | app | The undo audit (`undo_run`, `undo_step`, `V5__undo.sql`): one running undo per realm, enforced by a unique marker, step results, the change an undo made, and the queries the undo pages need |
 
 How the analysis and the rules work is described in [changes-and-rules.md](changes-and-rules.md), and the
 e-mail outbox in [alerts.md](alerts.md).
@@ -142,6 +145,8 @@ htmx, Geist fonts and PrimeIcons with their licenses). How the interface behaves
 | `web.canary.CanaryController`, `web.settings.SettingsController`, `web.LicensesController` | app | `/canary`, `/settings` (masked), `/licenses` |
 | `web.PageModelAdvice`, `PageContext`, `Formats`, `Masking`, `Channels`, `Pages` | app | What every page needs (realm, user, open problems, banners, CSRF header for htmx); UTC times; masking of secrets, addresses and URLs |
 | `web.AssetCaching` | app | Lets browsers cache the versioned third-party files under `/assets/vendor/` for a year |
+| `web.undo.UndoController`, `UndoDesk`, `UndoPreview`, `UndoRequest`, `UndoSubmission` | app | `/changes/{id}/undo` (preview), `/changes/{id}/undo/confirm`, the confirming `POST` with its single-use token, `/undo/{id}` (result) and `/undo` (history); every page answers 404 without an `UndoDesk` bean, and the result and history pages read the audit through `JdbcUndoStore` |
+| `web.PageActions`, `PageAction`, `UndoOverview` | app | Optional actions for the change and problem pages (the "Undo this change" card and the undo line next to **Accept…**) and the Undo rows of the settings page, supplied by an extension module |
 | `web.ProStatus`, `web.CanaryOverview`, `web.RulesOverview` | app | Plain records an extension module supplies to the pages, so `app.web` never imports its code; `ProStatus` also says whether a Pro module is in the build at all |
 | `edition.EditionAutoConfiguration` | app | An auto-configuration (outside the component scan) that supplies a `ProStatus` "not in this build" when no extension module supplies one, and logs once at startup that Pro settings are ignored |
 | `web.UiProperties` | app | Binds `canarealm.ui.*`; masks the password and the client secret in `toString()` |
@@ -156,8 +161,9 @@ Accepting a problem uses the same SQL guard as resolving one (`WHERE ... AND sta
 accepted in the interface never gets a "fixed" alert later. Who accepted it, when and why are stored on
 the problem row: `V4__problem_acceptance.sql` adds `accepted_at`, `accepted_by` and `accepted_reason`,
 fills them for problems accepted earlier with `canarealm.problems.accepted`, adds a check that only
-accepted problems have them, and adds the indexes the pages need. Accepting is the only thing the pages
-write to the database; everything else they read through `JdbcUiQueries`.
+accepted problems have them, and adds the indexes the pages need. Accepting and, with the Pro undo, the
+undo audit are the only things the pages write to the database; everything else they read through
+`JdbcUiQueries` and `JdbcUndoStore`.
 
 The database schema lives in `canarealm-app/src/main/resources/db/migration/` and is applied by Flyway.
 The details of the snapshot format and the tables are in [snapshots.md](snapshots.md).
@@ -187,6 +193,8 @@ app reads what a module supplies through these extension points, all optional:
 | `web.security.SignInMethod` | `WebSecurityConfiguration`, `LoginController`, `SettingsController` | the administrator password only | Keycloak sign-in |
 | `web.ProStatus` | the page model, the dashboard, the canary, settings and problem pages | "not in this build" (from `edition.EditionAutoConfiguration`) | the license and the feature list |
 | `web.CanaryOverview`, `web.RulesOverview` | the canary, dashboard and settings pages | placeholders | the canary settings; the Pro rules and limits |
+| `web.undo.UndoDesk`, `web.PageActions`, `web.UndoOverview` | the undo pages, the change and problem pages, the menu and the settings page | no undo pages (404), no actions, no settings rows | Undo: the plan, the live check, the writer and the audit |
+| `core.analysis.FixNotes` | `SnapshotConfiguration` (the `ChangeAnalyzer`) | no note | "it was undone in Canarealm by <user>, undo <id>" for the problems an undo fixes |
 
 The database schema is the same in both editions, including the canary tables, so a database can move
 from a community build to the official image and back.
@@ -208,8 +216,8 @@ The boundary is enforced in three places:
 
 ## Pro features
 
-A license grants Pro features by stable keys. `token-canary`, `chat-alerts`, `sso-and-roles` and
-`pro-rules` exist in the official image; the others are planned, and the list will change. A build from the
+A license grants Pro features by stable keys. `token-canary`, `chat-alerts`, `sso-and-roles`, `pro-rules`
+and `guided-undo` exist in the official image; the others are planned, and the list will change. A build from the
 community source has none of them.
 
 | Key | Feature |
@@ -218,7 +226,7 @@ community source has none of them.
 | `chat-alerts` | Telegram and Slack alerts (see [alerts.md](alerts.md#telegram-and-slack)) |
 | `pro-rules` | Nine more risk rules on the same `Rule` interface as the free rules (see [changes-and-rules.md](changes-and-rules.md#the-pro-rules)) |
 | `multi-realm` | Watch several realms and Keycloak servers from one installation |
-| `guided-undo` | Revert a detected change from the UI with a preview, an approval step and an audit trail |
+| `guided-undo` | Undo a stored change from the web interface: a checked preview, a confirmation (typed for deletions), targeted admin API steps through a separate writer client, and an audit trail (see [undo.md](undo.md)) |
 | `custom-risk-rules` | Organisation-specific risk rules in addition to the built-in ones |
 | `change-history-export` | Export the change and alert history for audits and compliance reports |
 | `sso-and-roles` | Sign in to the web interface through Keycloak (OIDC) with a required role (see [web-ui.md](web-ui.md#keycloak-sign-in-pro)); later also separate roles for viewing, accepting and undoing |
@@ -432,6 +440,42 @@ The main technical choices and the reason for each. The details are in the other
   refreshes every 30 seconds, so without the upper limit an open tab would keep a session alive forever.
 - **Accepting is stored on the problem row and uses the same guard as resolving.** There is no second
   table to keep in step, and an accepted problem can never get a "fixed" alert afterwards.
+
+### Undo
+
+- **The undo pages are served by the open web interface; the extension module supplies only the plan and
+  the writes.** Every page keeps the same security rules, page model and template checks, and a build
+  without the module answers 404 for every undo URL.
+- **The open code never writes to Keycloak.** The admin API port has only `GET`, and architecture tests
+  refuse any `PUT`, `PATCH`, `DELETE` or other method in the application, through `RestClient`, the JDK HTTP
+  client or `HttpURLConnection`, and any use of `RestTemplate` or `WebClient`. The only `POST` through
+  `RestClient` is the token request, and the only other one is the JSON webhook of the alert channels. The
+  writer and its HTTP client live in the extension module, which allows only `POST`, `PUT` and `DELETE`.
+- **The plan is computed again from the two stored snapshots, not parsed from the stored change items.**
+  The full objects around each item are needed, and a plan that no longer matches the stored items (a newer
+  version describing the change differently) is refused.
+- **Small, targeted writes instead of a full restore.** Snapshots have no ids and no secrets, so a restore
+  through Keycloak's partial import would re-create objects with new ids, drop users' role mappings and write
+  masked secrets (measured). Each step writes only the fields it restores, through the narrowest endpoint.
+  The one exception is the realm: a partial realm `PUT` resets the settings stored in the realm's attributes
+  (CIBA, PAR, the device flow) and missing OTP fields, so the step also sends the current attributes, the
+  device-flow fields and, when an OTP setting is restored, the whole OTP policy, read with the reader just
+  before (measured: only the restored field changes).
+- **Reads with the reader, writes with the writer.** The live check before the preview and again right
+  before the first write uses the same collector and normaliser as a check, so it compares like with like,
+  and the writer, which Keycloak gives real secrets, never reads.
+- **A conflict refuses the whole undo, and every step is checked again right before its write.** An object
+  that changed since the change could be overwritten; the preview names the step and the later change.
+  Renames and objects re-created under the same name are found through Keycloak's ids, which the snapshots
+  index.
+- **An undo is rated like a change.** The planner runs the risk rules on the change the undo would make,
+  with the open problems, the same way a check does. An undo that would open a problem, or bring back one
+  that the change fixed, is shown with a banner and needs the realm name typed.
+- **The undo holds the check lock from the first write to its own check.** A scheduled check never stores a
+  half-written state, and the change the undo makes is the one its own check records, which is how the
+  problem gets the "undone in Canarealm by" note without a second alert.
+- **One undo per realm, enforced by the database, and a single-use confirmation bound to the plan's
+  fingerprint.** Two administrators or a double submit cannot run two undos at once.
 
 ### Talking to Keycloak
 

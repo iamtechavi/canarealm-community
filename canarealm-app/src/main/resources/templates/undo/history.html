@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('undo')}"></th:block>
+<main id="main" class="main" tabindex="-1">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h1>Undo history</h1>
+      <p class="page-sub">Every undo that started, who started it and what happened. Canarealm never changes or deletes these records.</p>
+    </div>
+  </div>
+  <p th:replace="~{fragments/page :: flash}"></p>
+  <section class="card table-card" aria-labelledby="undos-h">
+    <div class="card-head"><h2 id="undos-h" class="card-title">Undos</h2></div>
+    <div class="empty-state" th:if="${rows.isEmpty()}"><i class="pi pi-undo" aria-hidden="true"></i><p>No undo has run in this Canarealm yet. Undo… on a change or a problem page starts one.</p></div>
+    <div class="table-scroll" role="region" aria-label="Undo history" tabindex="0" th:unless="${rows.isEmpty()}">
+      <table>
+        <caption class="visually-hidden" th:text="'Undo history of realm ' + ${page.realm()} + ', newest first'">Undo history of realm shop, newest first</caption>
+        <thead><tr><th scope="col">Undo</th><th scope="col">Started</th><th scope="col">By</th><th scope="col">Undid</th><th scope="col" class="col-optional">Steps</th><th scope="col">Outcome</th></tr></thead>
+        <tbody>
+          <tr th:each="row : ${rows}" th:with="run=${row.run()}">
+            <th scope="row" class="nowrap"><a th:href="@{/undo/{id}(id=${run.id()})}" th:text="'Undo ' + ${run.id()}">Undo 1</a></th>
+            <td class="nowrap"><time th:datetime="${fmt.iso(run.startedAt())}" th:text="${fmt.time(run.startedAt())}">2026-12-24 10:31:02 UTC</time></td>
+            <td class="cell-who" th:text="${run.requestedBy()}">admin (administrator password)</td>
+            <td class="cell-links"><a th:href="@{/changes/{id}(id=${run.changeId()})}" th:text="'Change ' + ${run.changeId()}">Change 1</a><th:block th:if="${run.problemId() != null}"> (from <a th:href="@{/problems/{id}(id=${run.problemId()})}" th:text="'problem ' + ${run.problemId()}">problem 1</a>)</th:block></td>
+            <td class="col-optional" th:text="${row.steps()}">2 of 2 steps written</td>
+            <td><strong class="badge" th:classappend="${'badge-' + row.badge()}" th:text="${row.label()}">Done</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <nav th:replace="~{fragments/page :: pager(${pager}, 'Undos')}"></nav>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

@@ -67,6 +67,7 @@ public final class ChangeAnalyzer implements ChangeListener {
     private final Clock clock;
     private final Set<Long> acceptedProblems;
     private final SecretRedactor redactor;
+    private final FixNotes fixNotes;
     private final ChangeDescriber describer = new ChangeDescriber();
     private final EventMatcher matcher = new EventMatcher();
     private final AlertRenderer renderer = new AlertRenderer();
@@ -78,6 +79,11 @@ public final class ChangeAnalyzer implements ChangeListener {
 
     public ChangeAnalyzer(KeycloakTarget target, AdminEventReader events, AnalysisStore store, List<Rule> rules,
             Set<String> channels, Clock clock, Set<Long> acceptedProblems) {
+        this(target, events, store, rules, channels, clock, acceptedProblems, FixNotes.NONE);
+    }
+
+    public ChangeAnalyzer(KeycloakTarget target, AdminEventReader events, AnalysisStore store, List<Rule> rules,
+            Set<String> channels, Clock clock, Set<Long> acceptedProblems, FixNotes fixNotes) {
         this.target = target;
         this.events = events;
         this.store = store;
@@ -87,6 +93,7 @@ public final class ChangeAnalyzer implements ChangeListener {
         this.clock = clock;
         this.acceptedProblems = new TreeSet<>(acceptedProblems);
         this.redactor = new SecretRedactor(List.of(target.reader().clientSecret(), target.canary().clientSecret()));
+        this.fixNotes = fixNotes == null ? FixNotes.NONE : fixNotes;
     }
 
     @Override
@@ -189,8 +196,9 @@ public final class ChangeAnalyzer implements ChangeListener {
         }
         List<ResolvedProblem> resolved = new ArrayList<>();
         for (Closing closing : tracked.resolved()) {
-            resolved.add(new ResolvedProblem(closing.problem(), ResolvedProblem.Kind.FIXED, closing.reason(),
-                    queue(renderer.resolved(closing.problem(), context, closing.reason()))));
+            String reason = reason(change, closing);
+            resolved.add(new ResolvedProblem(closing.problem(), ResolvedProblem.Kind.FIXED, reason,
+                    queue(renderer.resolved(closing.problem(), context, reason))));
         }
         for (Closing closing : tracked.replaced()) {
             resolved.add(new ResolvedProblem(closing.problem(), ResolvedProblem.Kind.REPLACED, closing.reason(), List.of()));
@@ -199,6 +207,20 @@ public final class ChangeAnalyzer implements ChangeListener {
                 lookup.status(), note(notes), attributed, resolved, opened, tracked.moved());
         store.save(analysis);
         return analysis;
+    }
+
+    private String reason(StoredChange change, Closing closing) {
+        Optional<String> note;
+        try {
+            note = fixNotes.note(change, closing.problem()).filter(text -> !text.isBlank()).map(Names::oneLine);
+        } catch (RuntimeException e) {
+            note = Optional.empty();
+        }
+        if (note.isEmpty()) {
+            return closing.reason();
+        }
+        String rule = closing.reason();
+        return rule == null || rule.isBlank() ? note.get() : note.get() + "; " + rule;
     }
 
     private Lookup lookUp(StoredChange change, JsonNode previous, JsonNode current, List<ChangeItem> items,

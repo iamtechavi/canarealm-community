@@ -5,12 +5,14 @@ package com.canarealm.app.web;
 import com.canarealm.app.storage.JdbcUiQueries;
 import com.canarealm.app.storage.UiRows.ProblemCounts;
 import com.canarealm.app.web.security.SignedInUser;
+import com.canarealm.app.web.undo.UndoDesk;
 import com.canarealm.core.CanarealmVersion;
 import com.canarealm.core.config.KeycloakTarget;
 import com.canarealm.core.snapshot.CanonicalJson;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import java.util.Arrays;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.env.Environment;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -28,9 +30,11 @@ public class PageModelAdvice {
     private final ProStatus pro;
     private final Environment environment;
     private final Formats formats;
+    private final ObjectProvider<UndoDesk> undo;
 
     public PageModelAdvice(JdbcUiQueries queries, KeycloakTarget target, ProStatus pro, Environment environment,
-            Clock clock) {
+            Clock clock, ObjectProvider<UndoDesk> undo) {
+        this.undo = undo;
         this.queries = queries;
         this.target = target;
         this.pro = pro;
@@ -53,7 +57,7 @@ public class PageModelAdvice {
         return new PageContext(target.realm(), target.url().toString(), counts.total(), counts.danger(),
                 user == null ? null : user.name(),
                 user == null ? null : user.method(), pro.warning(), lab, CanarealmVersion.version(), commit,
-                csrfHeaders(request));
+                csrfHeaders(request), user != null && undo.getIfAvailable() != null);
     }
 
     private static String csrfHeaders(HttpServletRequest request) {

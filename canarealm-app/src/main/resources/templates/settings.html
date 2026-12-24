@@ -31,6 +31,7 @@
               <span th:if="${row.badge() != null}" class="badge" th:classappend="${'badge-' + row.badge()}" th:text="${row.value()}">On</span>
               <span th:if="${row.badge() == null}" class="value" th:text="${row.value()}">http://localhost:8180</span>
               <a th:if="${section.id() == 'canary' and row.setting() == 'Expectations'}" th:href="@{/canary}">Token canary page</a>
+              <a th:if="${section.id() == 'undo' and row.setting() == 'Writes to'}" th:href="@{/undo}">Undo history</a>
             </td>
             <td class="property"><code th:if="${!row.property().isEmpty()}" th:text="${row.property()}">canarealm.keycloak.url</code><th:block th:if="${!row.variable().isEmpty()}"><br><code class="col-optional variable" th:text="${row.variable()}">CANAREALM_KEYCLOAK_URL</code></th:block></td>
           </tr>

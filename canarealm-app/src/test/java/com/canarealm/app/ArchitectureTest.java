@@ -14,6 +14,8 @@ import com.canarealm.app.alert.MailNotifier;
 import com.canarealm.app.alert.OutboxSender;
 import com.canarealm.app.config.KeycloakProperties;
 import com.canarealm.app.edition.EditionAutoConfiguration;
+import com.canarealm.app.http.JdkOutboundHttp;
+import com.canarealm.app.keycloak.ClientCredentialsLogin;
 import com.canarealm.app.keycloak.RestKeycloakAdminApi;
 import com.canarealm.app.probe.HealthProbe;
 import com.canarealm.app.storage.JdbcAnalysisStore;
@@ -29,6 +31,7 @@ import com.canarealm.core.analysis.ChangeAnalyzer;
 import com.canarealm.core.canary.CanaryStore;
 import com.canarealm.core.config.KeycloakTarget;
 import com.canarealm.core.diff.CanonicalDiff;
+import com.canarealm.core.keycloak.KeycloakAdminApi;
 import com.canarealm.core.rules.ScopeMappingRule;
 import com.canarealm.core.snapshot.RealmCollector;
 import com.canarealm.core.snapshot.SnapshotRecorder;
@@ -36,12 +39,17 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.core.importer.Location;
+import java.lang.reflect.Method;
+import java.net.HttpURLConnection;
+import java.net.http.HttpRequest;
 import java.util.Arrays;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.client.RestClient;
 
 class ArchitectureTest {
 
@@ -180,6 +188,43 @@ class ArchitectureTest {
                 .should().onlyDependOnClassesThat().resideInAnyPackage("java.lang..", "java.io..", "java.net..",
                         "java.nio..", "java.util..", "com.canarealm.app.probe..")
                 .because("the container health check starts it with a tiny JVM and only /app/classes on the class path")
+                .check(CLASSES);
+    }
+
+    @Test
+    void theApplicationNeverWritesToKeycloak() {
+        noClasses().that().resideInAPackage(APP)
+                .should().callMethod(RestClient.class, "put")
+                .orShould().callMethod(RestClient.class, "patch")
+                .orShould().callMethod(RestClient.class, "delete")
+                .orShould().callMethod(RestClient.class, "method", HttpMethod.class)
+                .because("the free edition only reads Keycloak; writing belongs to the optional Undo of an extension"
+                        + " module, with its own account")
+                .check(CLASSES);
+        noClasses().that().resideInAPackage(APP)
+                .and().doNotHaveFullyQualifiedName(ClientCredentialsLogin.class.getName())
+                .should().callMethod(RestClient.class, "post")
+                .because("the only POST of the free edition is the client_credentials token request")
+                .check(CLASSES);
+        assertThat(KeycloakAdminApi.class.getDeclaredMethods()).extracting(Method::getName)
+                .containsExactly("get");
+    }
+
+    @Test
+    void theApplicationSendsNoOtherWritingRequestThroughAnyHttpClient() {
+        noClasses().that().resideInAPackage(APP)
+                .should().callMethod(HttpRequest.Builder.class, "PUT", HttpRequest.BodyPublisher.class)
+                .orShould().callMethod(HttpRequest.Builder.class, "DELETE")
+                .orShould().callMethod(HttpRequest.Builder.class, "method", String.class, HttpRequest.BodyPublisher.class)
+                .orShould().callMethod(HttpURLConnection.class, "setRequestMethod", String.class)
+                .orShould().dependOnClassesThat().haveFullyQualifiedName("org.springframework.web.client.RestTemplate")
+                .orShould().dependOnClassesThat()
+                .haveFullyQualifiedName("org.springframework.web.reactive.function.client.WebClient")
+                .because("the free edition only reads Keycloak, and its other HTTP client only posts alert webhooks")
+                .check(CLASSES);
+        noClasses().that().resideInAPackage(APP).and().doNotHaveFullyQualifiedName(JdkOutboundHttp.class.getName())
+                .should().callMethod(HttpRequest.Builder.class, "POST", HttpRequest.BodyPublisher.class)
+                .because("the only other POST of the free edition is the JSON webhook of the alert channels")
                 .check(CLASSES);
     }
 

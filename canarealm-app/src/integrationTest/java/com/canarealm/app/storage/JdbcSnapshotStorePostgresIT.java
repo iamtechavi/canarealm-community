@@ -44,6 +44,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
@@ -109,20 +110,43 @@ class JdbcSnapshotStorePostgresIT {
     @Autowired
     private JdbcCanaryStore canaryStore;
 
+    @Autowired
+    private JdbcUndoStore undoStore;
+
     @Test
     void flywayCreatesTheSchemaOnPostgres() throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
             assertThat(connection.getMetaData().getDatabaseProductName()).isEqualTo("PostgreSQL");
         }
         MigrationInfo current = flyway.info().current();
-        assertThat(current.getVersion().getVersion()).isEqualTo("4");
-        assertThat(flyway.info().applied()).hasSize(4);
+        assertThat(current.getVersion().getVersion()).isEqualTo("5");
+        assertThat(flyway.info().applied()).hasSize(5);
         assertThat(current.getState().isApplied()).isTrue();
         assertThat(jdbc.sql("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'")
                 .query(String.class).list())
                 .contains("realm", "snapshot", "change", "check_run", "flyway_schema_history", "snapshot_resource",
                         "change_item", "change_event", "change_item_event", "problem", "problem_change_item", "notification",
-                        "canary_run", "canary_failure");
+                        "canary_run", "canary_failure", "undo_run", "undo_step");
+    }
+
+    @Test
+    void onlyOneUndoRunsPerRealmOnPostgresToo() {
+        long realm = store.realmId(SERVER, "pg-undo", T0);
+        long first = store.saveSnapshot(realm, T0, CanonicalSnapshot.of(JsonNodeFactory.instance.objectNode()
+                .put("format", 1)), null).snapshotId();
+        Long change = store.saveSnapshot(realm, T0.plusSeconds(1), CanonicalSnapshot.of(JsonNodeFactory.instance
+                .objectNode().put("format", 1).put("x", 1)), first).changeId();
+        UndoRows.NewRun run = new UndoRows.NewRun(realm, change, null, "admin (administrator password)", "master",
+                "canarealm-writer", "a".repeat(64), "{}", T0.plusSeconds(2),
+                List.of(new UndoRows.NewStep(1, "realm-update", "Set realm setting 'x' back", "1", "planned")));
+
+        Optional<Long> started = undoStore.start(run);
+        assertThat(started).isPresent();
+        assertThat(undoStore.start(run)).isEmpty();
+        undoStore.step(started.get(), 1, "done", 204, null, T0.plusSeconds(3));
+        undoStore.finish(started.get(), UndoRows.DONE, T0.plusSeconds(4), null, null, null, null, null, null);
+        assertThat(undoStore.run(realm, started.get()).orElseThrow().written()).isOne();
+        assertThat(undoStore.start(run)).isPresent();
     }
 
     @Test

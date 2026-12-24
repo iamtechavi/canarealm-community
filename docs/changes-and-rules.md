@@ -677,6 +677,10 @@ A problem is a finding that Canarealm remembers until the dangerous state is gon
   same step: re-creating a deleted mapper closes the "deleted" problem and does not report the mapper as
   "added". Only a new risk of that subject in the same change, which the rule names itself, opens a new
   problem right away (a mapper re-created with other settings, a wildcard URI replaced by another one).
+- **Undone.** When the Pro Undo writes the change back and its own check fixes the problem, the problem
+  closes as `fixed` in the same way, and the reason starts with who did it ("it was undone in Canarealm by
+  admin (administrator password), undo 1; role SALES_MANAGER is no longer ..."). The "fixed" e-mail carries
+  that reason; no other alert is sent (see [undo.md](undo.md)).
 - **Replacing.** A new change of a subject that already has an open problem (a mapper changed twice, a
   changed mapper that is then deleted) closes the open problem as `replaced`, without a "fixed" e-mail, and
   opens a new problem with a new e-mail. The new e-mail names the problem it replaces, and the state to

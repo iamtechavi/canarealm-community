@@ -2,8 +2,9 @@
 
 Canarealm watches a Keycloak realm. Every few minutes it saves the realm settings, compares them with the
 last copy, and runs a "token canary": a test login whose token claims are checked. It rates each change by
-risk, sends alerts, and shows everything in a small web interface. Undoing a change from the web
-interface is planned.
+risk, sends alerts, and shows everything in a small web interface. With a Canarealm Pro license and a
+separate writer account it can also undo a change from the web interface, after a checked preview and a
+confirmation.
 
 Canarealm ships as a Docker image, `ghcr.io/iamtechavi/canarealm`, for `linux/amd64` and `linux/arm64`, tagged
 with its version. It is configured when it runs, with environment variables or a mounted YAML file.
@@ -15,8 +16,8 @@ with its version. It is configured when it runs, with environment variables or a
   risk rules, problems, e-mail alerts and the web interface. You can build, test and run it yourself; see
   [Build the community edition](#build-the-community-edition).
 - **Official image** `ghcr.io/iamtechavi/canarealm`: the same free features plus the closed Pro module
-  (the token canary, Telegram and Slack alerts, Keycloak sign-in to the web interface and nine more risk
-  rules). The Pro features stay off without a Canarealm Pro license key, and using only the free features
+  (the token canary, Telegram and Slack alerts, Keycloak sign-in to the web interface, nine more risk
+  rules and Undo). The Pro features stay off without a Canarealm Pro license key, and using only the free features
   of the unmodified image is allowed. The image is built, scanned and signed by the maintainer's release
   workflow; [docs/security.md](docs/security.md#checking-a-release) shows how to check it.
 
@@ -277,8 +278,8 @@ and an SMTP outage test are in [docs/alerts.md](docs/alerts.md).
 
 ### 6. Pro features
 
-The token canary, Telegram and Slack alerts, Keycloak sign-in to the web interface and nine more risk
-rules are Canarealm Pro features. They are part of the official image only, and need a Canarealm Pro
+The token canary, Telegram and Slack alerts, Keycloak sign-in to the web interface, nine more risk
+rules and Undo are Canarealm Pro features. They are part of the official image only, and need a Canarealm Pro
 license there. A build from the community source has no Pro module; its startup log says:
 
 ```
@@ -288,7 +289,7 @@ Canarealm Pro features are not part of this build: no Pro module is present, so 
 The official image without a license lists them as off:
 
 ```
-Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules)
+Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo)
 ```
 
 The Pro risk rules report wildcard redirect URIs, direct access grants and the implicit flow, clients
@@ -309,6 +310,13 @@ to set up the canary client and how the canary works is in [docs/canary.md](docs
 up a Telegram bot or a Slack webhook in [docs/alerts.md](docs/alerts.md#telegram-and-slack), and a
 walk-through with the lab, Mailpit and local Telegram and Slack recorders in
 [docker/keycloak/README.md](docker/keycloak/README.md#the-token-canary-in-the-lab).
+
+Undo puts back what a change did, after a preview and a confirmation, through a separate writer client;
+Canarealm's reader stays read-only. In the lab, `docker/keycloak/scripts/setup-writer.sh` creates the writer
+in the master realm, and the `local` profile already names it. Then `break-tokens.sh`, **Undo…** on the
+problem page, type `SALES_MANAGER` to confirm, and the next check shows the lab import's hash
+`2f32a6bb0a16` again (see [docs/undo.md](docs/undo.md) and
+[docker/keycloak/README.md](docker/keycloak/README.md#undo-in-the-lab)).
 
 ### 7. The web interface
 
@@ -346,8 +354,9 @@ works for every installation.
   all off by default, and the SMTP timeouts), `keycloak.yml` (the watched Keycloak and the HTTP timeouts),
   `logging.yml` (the log pattern and the optional log file), `scheduler.yml` (when checks run),
   `storage.yml` (the database) and `ui.yml` (the web interface: sign-in, lockout, sessions). The official
-  image adds `canary.yml` (the token canary), `license.yml` (the Pro license) and `rules.yml` (the limits of
-  the Pro risk rules) from its Pro module; the imports of these three are optional. It also reads the
+  image adds `canary.yml` (the token canary), `license.yml` (the Pro license), `rules.yml` (the limits of
+  the Pro risk rules) and `undo.yml` (Undo and its writer account) from its Pro module; the imports of these
+  four are optional. It also reads the
   build info and `git.properties` from the jar, for the startup banner and `/actuator/info` (which needs a
   sign-in; only the health endpoints are open).
 - `keycloak.yml` leaves the URL, the realm and the client secrets empty on purpose. Without the URL, the
@@ -393,7 +402,8 @@ Details are in [LICENSE.md](LICENSE.md).
 Version 0.1 (`0.1.0-SNAPSHOT`): early development, not released yet. With this version the whole incident
 is caught, shown and alerted on in the lab: the change and who made it, the e-mail alert, the web
 interface with the before-and-after view, the fix, and accepting an intended change; with a Canarealm Pro
-license also the token canary, the Telegram and Slack alerts, Keycloak sign-in and nine more risk rules.
+license also the token canary, the Telegram and Slack alerts, Keycloak sign-in, nine more risk rules and
+undoing the incident from the web interface.
 
 What works today:
 
@@ -430,12 +440,22 @@ What works today:
   without a "fixed" alert. Sign-in is with an administrator password (free), or, with a license, with a
   Keycloak account that has a required role; the password stays as a way in when Keycloak sign-in does
   not work. A Testcontainers test causes the incident, signs in with the password and checks the pages.
+- Pro (official image, with a license and a writer account): Undo turns a change back from its change or
+  problem page. The preview lists each admin API step in a plain sentence and checks it against Keycloak;
+  after a confirmation (with the object's name typed for deletions) a separate writer client writes the
+  steps, each checked again with the reader right before it is written, Canarealm checks the realm at once,
+  and the problem closes as fixed, "undone in Canarealm by" the user. Scope mappings, protocol mappers,
+  default and optional client scopes, client and realm settings, composite roles, flow step requirements,
+  identity providers and objects the change created are supported; the rest is listed with how to do it by
+  hand, and a full restore of an earlier snapshot is not offered. A Testcontainers test makes each supported
+  risky change in Keycloak 26.8.3, undoes it through a master-realm writer and checks the hash of the lab
+  import.
 - A container image for `linux/amd64` and `linux/arm64` (non-root, read-only root filesystem, built-in
   health probe, reproducible), Docker Compose files, a Helm chart and a CI workflow. The official image is
   released by the maintainer's release workflow, which signs it and attaches SBOMs. The integration tests
   also pass with Keycloak 26.5.7, 26.6.4, 26.7.5 and 26.8.4.
 
-Not built yet: undo, license keys, read-only users, and the other Pro features listed in
+Not built yet: license keys, read-only users, and the other Pro features listed in
 [docs/architecture.md](docs/architecture.md#pro-features).
 
 ## Docs
@@ -460,8 +480,11 @@ Not built yet: undo, license keys, read-only users, and the other Pro features l
   with the lab's Mailpit and local recorders
 - [docs/canary.md](docs/canary.md): the token canary: setting up its client in Keycloak, its
   expectations, passed, failed and error, its problems, the likely cause and its limits
+- [docs/undo.md](docs/undo.md): Undo (Pro): what it puts back and what not, the writer account and its
+  rights, typed confirmation, the audit, and why there is no full restore
 - [docs/web-ui.md](docs/web-ui.md): the web interface: signing in with the administrator password or
-  through Keycloak, the lockout, sessions, the pages, accepting a problem, security headers and settings
+  through Keycloak, the lockout, sessions, the pages, accepting a problem, the Undo pages, security headers
+  and settings
 - [docs/incident.md](docs/incident.md): the incident Canarealm is built to catch
 - [docs/reader-permissions.md](docs/reader-permissions.md): what the read-only admin account needs
 - [docker/keycloak/README.md](docker/keycloak/README.md): the Keycloak lab

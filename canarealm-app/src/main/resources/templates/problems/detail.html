@@ -47,8 +47,9 @@
     </section>
     <section aria-labelledby="accept-h" class="card accept" th:if="${problem.open()}">
       <div class="card-head"><h2 id="accept-h" class="card-title" th:text="${problem.canary()} ? 'Is the new token content intended?' : 'Is this change intended?'">Is this change intended?</h2></div>
+      <p th:if="${action != null}" th:text="${action.text()}">If not, undo it. Canarealm shows the steps first and changes nothing until you confirm.</p>
       <p>If yes, accept it. The problem closes without a "fixed" alert.</p>
-      <p class="card-actions"><a th:href="@{/problems/{id}/accept(id=${problem.id()})}" role="button" class="secondary" data-dialog="accept-dialog">Accept…</a></p>
+      <p class="card-actions"><th:block th:if="${action != null and (action.button() or action.link())}"><a th:if="${action.button()}" th:href="@{${action.href()}}" role="button"><i class="pi pi-undo" aria-hidden="true"></i><span th:text="${action.label()}">Undo…</span></a><a th:if="${action.link()}" th:href="@{${action.linkHref()}}" th:text="${action.linkLabel()}">Undo 1</a> </th:block><a th:href="@{/problems/{id}/accept(id=${problem.id()})}" role="button" class="secondary" data-dialog="accept-dialog">Accept…</a></p>
     </section>
   </div>
 
@@ -143,6 +144,8 @@
     </div>
     <p class="card-note" th:if="${detail.runs().total() > detail.runs().runs().size()}" th:text="'and ' + ${detail.runs().total() - detail.runs().runs().size()} + ' more runs'">and 14 more runs</p>
   </section>
+
+  <section th:replace="~{undo/parts :: history(${undoRuns}, 'Undo history of problem ' + ${problem.id()})}"></section>
 
   <div class="grid-2 grid-even">
     <section class="card" aria-labelledby="history-h">

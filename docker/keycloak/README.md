@@ -186,6 +186,7 @@ realm role, the client role and the audience.
 | carol | shop | `carol` | `carol-lab-password` | realm role `support`; member of group `support-team` (gives `support` + `orders:read`) |
 | canarealm-reader | shop | client `canarealm-reader` | `canarealm-reader-lab-secret` | Canarealm's read-only admin-API account (client_credentials) |
 | canarealm-canary | shop | client `canarealm-canary` | `canarealm-canary-lab-secret` | Canarealm's token canary (client_credentials) |
+| canarealm-writer | master | client `canarealm-writer` | `canarealm-writer-lab-secret` | Canarealm's Undo writer (client_credentials), created only by `scripts/setup-writer.sh` |
 | shop-api | shop | client `shop-api` | `shop-api-lab-secret` | resource-server style client that owns the `orders:*` roles |
 | ops-admin | staff | `ops-admin` | `ops-admin-lab-password` | has realm role `canarealm-admin`: may sign in to Canarealm through Keycloak |
 | ops-viewer | staff | `ops-viewer` | `ops-viewer-lab-password` | has no `canarealm-admin`: Canarealm refuses the sign-in |
@@ -193,8 +194,8 @@ realm role, the client role and the audience.
 | Canarealm administrator | - | `admin` | `canarealm-admin-lab-password` | the administrator password of Canarealm's web interface (profile `local`) |
 | Postgres | - | `keycloak` | `keycloak` | Keycloak's database (database `keycloak`) |
 
-The two Canarealm secrets of `shop`, the `canarealm-ui` secret and the administrator password are in
-`docker/keycloak/canarealm/application-local.yml`, Canarealm's lab file for the profile `local`. It is not
+The two Canarealm secrets of `shop`, the `canarealm-ui` secret, the Undo writer's secret and the
+administrator password are in `docker/keycloak/canarealm/application-local.yml`, Canarealm's lab file for the profile `local`. It is not
 in the jar or the image: the commands here load it with `SPRING_PROFILES_ACTIVE=local` and
 `SPRING_CONFIG_ADDITIONAL_LOCATION=file:docker/keycloak/canarealm/`.
 
@@ -324,6 +325,56 @@ Without a license the same changes only appear as change items: "Client 'shop-we
 added", "Realm setting 'sslRequired' changed from 'external' to 'none'", and so on, with no problem and no
 alert. The free rules still work: `break-tokens.sh` opens its DANGER as before.
 
+## Undo in the lab
+
+Undo (a Pro feature, see [docs/undo.md](../../docs/undo.md)) writes through its own client, the writer.
+`scripts/setup-writer.sh` creates it in the lab's **master** realm as `canarealm-writer`, with the
+service-account roles `manage-clients`, `manage-realm` and `manage-identity-providers` of the master client
+`shop-realm`, *Full scope allowed* off and the same roles in its dedicated scope. Realm `shop` itself is not
+changed, so its hashes stay as they are. The script is idempotent (a second run changes nothing and keeps
+the secret), checks that the writer's token can read `shop` and is refused on master, and `--remove`
+deletes the client again. The lab file already sets `canarealm.undo.writer.*` to this client.
+
+The one-click demo, with the jar (see [The web interface in the lab](#the-web-interface-in-the-lab)) and a
+Canarealm Pro license:
+
+```bash
+docker compose -f docker/keycloak/docker-compose.yml up -d --pull never
+docker/keycloak/scripts/wait-for-keycloak.sh
+docker/keycloak/scripts/setup-writer.sh
+SPRING_PROFILES_ACTIVE=local SPRING_CONFIG_ADDITIONAL_LOCATION=file:docker/keycloak/canarealm/ \
+  CANAREALM_KEYCLOAK_CHECKINTERVAL=15s java -jar canarealm-app/build/libs/canarealm-app-0.1.0-SNAPSHOT.jar
+docker/keycloak/scripts/break-tokens.sh
+```
+
+1. Within 15 seconds the check stores change 1 (hash `5edb3c506fa5`) and opens the DANGER problem "Role
+   SALES_MANAGER was added to client scope 'roles'"; the token canary fails and opens its own DANGER.
+2. On the problem page, **Undo…** opens the preview: step 1 "Remove role SALES_MANAGER from the realm scope
+   mapping of client scope 'roles'", step 2 "Delete realm role SALES_MANAGER, which change 1 created",
+   both checked against Keycloak, and the writer account that will write them.
+3. **Undo change 1…** opens the confirmation. Type `SALES_MANAGER` (the role was created by the change, so
+   deleting it needs its name) and press Enter or confirm.
+4. The result page shows both steps done and the check right after: snapshot 3 with hash `2f32a6bb0a16`, the
+   same as before change 1. Problem 1 is `FIXED`, "it was undone in Canarealm by admin (administrator
+   password), undo 1", with one "fixed" e-mail in Mailpit and no other mail. The token canary runs after the
+   check, passes, and closes its problem too.
+
+Every other supported change works the same way: `risky-change.sh wildcard-redirect`, `legacy-grants`,
+`long-tokens`, `otp-off`, `ssl-none` and `new-idp` (type the alias `lab-risky-idp`) are undone to
+`2f32a6bb0a16`, and so are a changed and a deleted protocol mapper and a removed realm or client default
+scope. Undoing `risky-change.sh brute-force --fix` (which turned brute-force detection on) shows a weakening:
+the preview has a red banner naming the DANGER it would bring back, and the realm name `shop` must be typed.
+Two others show the limits: `admin-role` is listed as "Not undoable here", because only a writer that holds
+`manage-users` itself may remove it from the default roles (give it that role and list it in
+`canarealm.undo.writer.admin-roles`, or run `risky-change.sh admin-role --undo`), and `public-client` (type
+`shop-api`) makes the client confidential again with a new secret, so the hash differs until
+`risky-change.sh public-client --undo` sets the lab secret. To see a conflict, open
+the confirmation of `ssl-none`, set Require SSL to `all` in the admin console, and confirm: the undo is
+refused, and nothing is written. To see Canarealm without a writer, start the jar with both writer values
+empty (`CANAREALM_UNDO_WRITER_CLIENTID= CANAREALM_UNDO_WRITER_CLIENTSECRET=`): the preview explains what is
+needed. A client id without its secret, or a secret without a client id, stops the start with a clear
+message. Without a license there is no Undo at all.
+
 ## The image against the lab
 
 The same walk-through works with the container image instead of the jar. Build the image into the local
@@ -373,6 +424,7 @@ They need bash 3.2+, `curl`, `jq` and `base64`, and they run from any directory.
 | `scripts/fix-tokens.sh [--delete-role]` | Removes that scope mapping (idempotent). `--delete-role` also deletes `SALES_MANAGER`, but refuses if a user holds the role. Warns and exits 2 if other role scope mappings still restrict the `roles` scope, because any mapping left there still decides who gets the scope. |
 | `scripts/verify-incident.sh` | End-to-end self-test with `PASS`/`FAIL` lines: baseline (all four tokens have `realm_access` + `resource_access`), then break (none have them, while the reader can still use the admin API), then fix (all have them again). It then runs `fix-tokens.sh` once more as cleanup (with `--delete-role` if this run created `SALES_MANAGER`) and prints `RESULT` last. Exit code 0 only if everything, cleanup included, passed. If the script stops early (error, Ctrl-C), an EXIT trap runs the same cleanup. |
 | `scripts/risky-change.sh <rule> [--undo \| --prepare \| --fix]` | **Makes one risky change** for a Pro risk rule (rules 4 to 12, by number, short name or rule id) in realm `shop`, or undoes it with `--undo`; see [The Pro risk rules in the lab](#the-pro-risk-rules-in-the-lab). Idempotent. After `--undo` the realm is back at the lab import. `--prepare` and `--fix` are only for `brute-force` (explained there). Creates only the temporary identity provider `lab-risky-idp`, which `--undo` deletes. |
+| `scripts/setup-writer.sh [--remove]` | Creates the Undo writer `canarealm-writer` in the **master** realm with only the roles `manage-clients`, `manage-realm` and `manage-identity-providers` of the master client `shop-realm`; see [Undo in the lab](#undo-in-the-lab). Idempotent, never changes an existing secret, does not touch realm `shop`. `--remove` deletes the client. |
 | `scripts/check-reader.sh` | Logs in as `canarealm-reader` and prints a matrix of admin endpoints. **need**: must answer 200. **limit**: needs more than read-only rights, so 403 is expected (documented). **deny**: users, secrets and every kind of change must answer 403. Three content checks follow: the realm representation is complete, client secrets are masked, and the `roles` scope mapping is readable. Exits 1 on any unexpected result. The admin token is used only to look up ids and request bodies, so a missing reader right still produces a full matrix. |
 
 The write probes in `check-reader.sh` are built to change nothing: the PUT probes send each object back
@@ -393,6 +445,7 @@ docker/keycloak/scripts/verify-incident.sh      # full self-test, leaves the lab
 docker/keycloak/scripts/check-reader.sh         # reader permission matrix
 docker/keycloak/scripts/risky-change.sh ssl-none        # a risky change for a Pro rule
 docker/keycloak/scripts/risky-change.sh ssl-none --undo # and back to the lab import
+docker/keycloak/scripts/setup-writer.sh                 # the Undo writer in the master realm
 ```
 
 Environment overrides for the scripts (all optional):
@@ -410,6 +463,8 @@ Environment overrides for the scripts (all optional):
 | `INCIDENT_ROLE` / `INCIDENT_CLIENT_SCOPE` | `SALES_MANAGER` / `roles` |
 | `RISKY_IDP_ALIAS` | `lab-risky-idp` (`risky-change.sh new-idp`) |
 | `SHOP_API_CLIENT_SECRET` | `shop-api-lab-secret` (`risky-change.sh public-client --undo`) |
+| `WRITER_CLIENT_ID` / `WRITER_CLIENT_SECRET` | `canarealm-writer` / `canarealm-writer-lab-secret` (`setup-writer.sh`) |
+| `WRITER_ROLES` | `manage-clients manage-realm manage-identity-providers` (`setup-writer.sh`) |
 
 ## Background notes
 

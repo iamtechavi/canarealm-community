@@ -28,6 +28,11 @@ canarealm:
       issuer-uri: http://localhost:8180/realms/staff
       client-id: canarealm-ui
       client-secret: canarealm-ui-lab-secret
+  undo:
+    writer:
+      realm: master
+      client-id: canarealm-writer
+      client-secret: canarealm-writer-lab-secret
   alerts:
     mail:
       enabled: true

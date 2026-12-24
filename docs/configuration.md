@@ -51,6 +51,7 @@ From highest to lowest priority:
 | `canarealm.ui.*` | `CANAREALM_UI_*` | administrator `admin`, generated password | The web interface: the administrator password, the lockout after wrong passwords, the session lifetime and Keycloak sign-in, see [Web interface](#web-interface) |
 | `canarealm.canary.*` | `CANAREALM_CANARY_*` | on with a Pro license | The token canary, see [Token canary](#token-canary) |
 | `canarealm.rules.*` | `CANAREALM_RULES_*` | the limits below | Limits of the Pro risk rules, see [Risk rules](#risk-rules) |
+| `canarealm.undo.*` | `CANAREALM_UNDO_*` | on with a Pro license, no writer | The Pro guided undo and its writer account, see [Undo](#undo) |
 | `canarealm.problems.accepted` | `CANAREALM_PROBLEMS_ACCEPTED` | empty | Problems to close as accepted, see [Accepting a problem](#accepting-a-problem) |
 
 The canary client in `canarealm.keycloak.canary.*` is the client the token canary logs in with. Its
@@ -282,16 +283,18 @@ when the feature is licensed and on.
 ## Pro features
 
 The token canary, Telegram and Slack alerts, Keycloak sign-in to the web interface
-([web-ui.md](web-ui.md#keycloak-sign-in-pro)) and the nine Pro risk rules
-([changes-and-rules.md](changes-and-rules.md#the-pro-rules)) are Canarealm Pro features. They need a
+([web-ui.md](web-ui.md#keycloak-sign-in-pro)), the nine Pro risk rules
+([changes-and-rules.md](changes-and-rules.md#the-pro-rules)) and Undo ([undo.md](undo.md)) are Canarealm
+Pro features. They need a
 Canarealm Pro license. Without one they stay off, whatever their settings say, and the startup log lists
 them:
 
 ```
 Risk rules on: scope-mapping, default-scope-removed, protocol-mapper
-Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules)
+Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo)
 canarealm.alerts.telegram.enabled is true, but Telegram and Slack alerts need a Canarealm Pro license; they stay off
 canarealm.rules.lifetimes is set, but the Pro risk rules (pro-rules) need a Canarealm Pro license; they stay off
+canarealm.undo.writer.client-id is set, but guided undo (guided-undo) needs a Canarealm Pro license; undo stays off and Canarealm never uses the writer account
 ```
 
 The rest of Canarealm (snapshots, change items, the free rules, problems, e-mail alerts and the web
@@ -303,6 +306,7 @@ startup, for each Pro switch that is on:
 ```
 Canarealm Pro features are not part of this build: no Pro module is present, so Pro settings are ignored
 canarealm.alerts.telegram.enabled is true, but this build has no Pro module, so the setting has no effect
+canarealm.undo.writer.client-id is set, but this build has no Pro module, so Canarealm never uses the writer account
 ```
 
 ## Risk rules
@@ -404,6 +408,48 @@ At the start of the next check the listed problems that are still open are close
 becomes the accepted one: a later change of the same subject opens a new problem with a new id, which is
 not on the list. Ids of problems that are already closed are ignored, so the list can stay as it is. The
 problem page then says "accepted through the setting canarealm.problems.accepted".
+
+## Undo
+
+Undo puts back what a stored change did, after a preview and a confirmation; it is described in
+[undo.md](undo.md). It needs a Canarealm Pro license and a writer account, a second Keycloak client that
+is never the reader. The defaults are in `undo.yml`:
+
+| Property | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `canarealm.undo.enabled` | `CANAREALM_UNDO_ENABLED` | `true` | `false` turns Undo off, also with a license: no Undo pages or actions, and the writer is never used |
+| `canarealm.undo.writer.realm` | `CANAREALM_UNDO_WRITER_REALM` | the watched realm | Realm of the writer client. A client in the `master` realm is recommended, see [undo.md](undo.md#the-writer-account) |
+| `canarealm.undo.writer.client-id` | `CANAREALM_UNDO_WRITER_CLIENTID` | empty | The writer client. Empty means no writer: the Undo pages only show what an undo would do and what to set up |
+| `canarealm.undo.writer.client-secret` | `CANAREALM_UNDO_WRITER_CLIENTSECRET` | empty | Its secret. Never logged; the settings page shows only "Set (hidden)" |
+| `canarealm.undo.writer.admin-roles` | `CANAREALM_UNDO_WRITER_ADMINROLES` | empty | `realm-management` roles that the writer holds besides `manage-clients`, `manage-realm` and `manage-identity-providers`, comma-separated (for example `manage-users`). Removing such a role from a composite role needs a writer that holds it; Undo plans that step only for the roles listed here, and lists it as "Not undoable here" otherwise. `realm-admin` is always done by hand |
+| `canarealm.undo.allow-http` | `CANAREALM_UNDO_ALLOWHTTP` | `false` | When `canarealm.keycloak.url` is plain `http` and not this host, Undo stays off, because the writer's secret and token would cross the network unencrypted. `true` allows it; use it only for a network you trust |
+
+The writer signs in at `<canarealm.keycloak.url>/realms/<writer realm>/protocol/openid-connect/token` and
+writes to the watched realm at the same URL; it has no URL setting of its own. Startup never connects to
+Keycloak.
+
+Checks at startup, with a license and Undo on; a wrong value stops the start:
+
+```
+Invalid Canarealm Pro configuration (canarealm.undo.writer): canarealm.undo.writer.client-id must not be the reader's client (canarealm-reader): the reader stays read-only, so Undo needs a client of its own
+```
+
+The other refusals: the writer is the token canary's client, the secret is missing
+(`canarealm.undo.writer.client-secret is not set`), a secret without a client id, the secret is the
+reader's or the canary's, and values with spaces at the start or end.
+
+Startup logs which way Undo is:
+
+```
+Undo is on: Canarealm writes to realm shop as client 'canarealm-writer' of realm master, only after a confirmed undo
+Undo is off: no writer account (canarealm.undo.writer.client-id is not set); the Undo pages explain what is needed
+Undo is off: the Keycloak URL is plain http, not https (http://sso.internal:8080). Canarealm sends the writer's secret and token only over https or to a Keycloak on this host; use https, or set canarealm.undo.allow-http=true for a trusted network
+Undo is off (canarealm.undo.enabled is false); Canarealm never uses the writer account
+```
+
+The settings page has an Undo section when a license includes Undo: whether Undo is on or why it is off,
+the writer client, its realm, its secret as "Set (hidden)" or "Not set", and where Undo writes. It does not
+list `admin-roles` and `allow-http`; the startup log and the preview show their effect.
 
 ## Storage
 

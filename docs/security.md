@@ -30,6 +30,13 @@ reads them, but anyone with the reader's secret could.
 The token canary (a Pro feature) logs in as its own client and reads the realm's public keys; it calls no
 admin API.
 
+All of the above is read-only. The only feature that writes to Keycloak is the Pro guided undo, and only
+with a second, separate client, the writer, that you create and configure on purpose (see
+[Undo and the writer account](#undo-and-the-writer-account)). A build from the community source contains no
+code that writes to Keycloak: the only requests it sends to Keycloak other than `GET` are token requests.
+An architecture test checks that the free edition sends no `PUT`, `PATCH` or `DELETE` through any of its
+HTTP clients, and that its only other `POST` is the JSON webhook of the alert channels.
+
 ## What Canarealm stores
 
 Canarealm keeps its data in the H2 file `canarealm.mv.db` in its data folder (`/data` in the image), or
@@ -45,6 +52,7 @@ on another host.
 | `problem` | The problems the rules opened, and for an accepted problem who accepted it (a user name), when and why |
 | `notification` | The text of each alert, and its delivery state |
 | `canary_run`, `canary_failure` | The token canary's runs and failed expectations (Pro) |
+| `undo_run`, `undo_step` | Each undo: who started it (a user name and the sign-in method), when, the change and problem, the writer client, the plan's sentences, and each step's outcome with an HTTP status and a cleaned error (Pro) |
 
 The admin user id and the IP address of an admin event are personal data. Canarealm keeps them so that an
 operator can trace a change, never shows them in the web interface, and never puts them into alerts or
@@ -67,7 +75,9 @@ generated password is kept only in memory). The log has other personal data, see
   does contain the browser's address of every password sign-in and of every browser that was locked out
   after wrong passwords, the Keycloak user name of every sign-in through Keycloak (also of a refused
   one), the name of whoever accepted a problem, and a generated administrator password once, when none
-  is set. Treat the log as personal data, and keep it only as long as you need it.
+  is set. With Undo, it also contains the name of whoever started an undo and one line per step with the
+  step's sentence (which names settings and their values from before the change, but never a secret or a
+  hidden value). Treat the log as personal data, and keep it only as long as you need it.
 
 ## Network connections
 
@@ -82,6 +92,7 @@ Canarealm connects only to the addresses you configure:
 | Keycloak's token endpoint as the canary client, and `<url>/realms/<realm>/protocol/openid-connect/certs` | every canary run (the keys are cached for 10 minutes) | Pro |
 | The Telegram Bot API (`canarealm.alerts.telegram.api-url`) and the Slack webhook | when there is an alert to send | Pro |
 | The issuer of Keycloak sign-in (`/token`, `/certs`, `/userinfo`) | only when someone signs in with Keycloak | Pro |
+| Keycloak `<url>/realms/<writer realm>/protocol/openid-connect/token`, as the writer, and `<url>/admin/realms/<realm>/...` with `POST`, `PUT` and `DELETE` | only when an administrator confirms an undo, once per undo | Pro, with the writer configured |
 
 Inbound, Canarealm listens on one port, 8190, for the web interface and the health endpoints. Keycloak
 never connects to Canarealm.
@@ -127,6 +138,57 @@ What you should do:
   Secret.
 - Back up the data, and protect the backups like the server.
 - Keep the reader's rights to the four `view-*` roles.
+- Configure the Undo writer only if you want Canarealm to change the realm, in the master realm, with only
+  the three `manage-*` roles of [docs/undo.md](undo.md#the-writer-account), and protect its secret like an
+  administrator password.
+
+## Undo and the writer account
+
+With the Pro guided undo and a writer account, Canarealm is no longer only a monitor: a signed-in
+Canarealm administrator can change the watched realm, within the kinds of steps that Undo supports. This
+changes what you trust Canarealm with:
+
+- **The writer is close to a realm administrator.** It needs `manage-clients`, `manage-realm` and
+  `manage-identity-providers` of the watched realm. With `manage-clients` Keycloak returns real client
+  secrets to it, including those of clients with strong service accounts and of Canarealm's own reader; with
+  `manage-realm` it can change flows, user federation and realm settings, and import objects. Treat its
+  secret like an administrator password: keep it in a secret store, rotate it, and keep the client disabled
+  in Keycloak when you do not need Undo.
+- **Canarealm's administrators can use it.** Every signed-in administrator of Canarealm may confirm an
+  undo. If they sign in through Keycloak, whoever can grant the required role in that realm can use the
+  writer; sign in to Canarealm through a separate staff realm.
+- **Canarealm's database becomes sensitive too.** An undo writes the "before" state of a stored change.
+  Whoever can write to Canarealm's database can shape that state; the preview always shows exactly what
+  will be written, and a person confirms it.
+- **The writer never reads and never leaves the undo.** Every read, including the check of each step
+  against a fresh read of the realm right before it is written, is done by the reader. The writer signs in
+  only after a confirmation, with one token for that undo, sends only `POST`, `PUT` and `DELETE`, and writes
+  only to `canarealm.keycloak.url` and the watched realm. It has no URL setting of its own. Keycloak's admin
+  API has no conditional writes, so an edit made in the moment between that check and the write is not
+  seen; the check after the undo then reports the step as different.
+- **Only over https.** When `canarealm.keycloak.url` is plain `http` and not this host (`localhost`,
+  `127.x.x.x`, `::1`), Undo stays off and says why, because the writer's secret and token would cross the
+  network unencrypted. `canarealm.undo.allow-http=true` allows it for a network you trust.
+- **Its secret is a secret everywhere.** It is never logged, shown only as "Set (hidden)" on the settings
+  page, redacted from every error, and Canarealm refuses to start when it is the reader's or the canary's
+  secret, or when the writer is the reader's or the canary's client.
+- **Nothing secret is written.** A step is refused when its request would contain the mask `**********`, a
+  secret-like setting or one of Canarealm's own secrets (the one exception is the masked `clientSecret` of
+  an identity provider that Keycloak needs back unchanged). Keycloak's answers to the writer are never
+  logged or stored.
+- **Nothing that existed is deleted.** Undo deletes only objects that the undone change created, after
+  their name is typed, at most five in one undo, and only when Keycloak still has that very object: its
+  Keycloak id must be the one recorded when the change was stored. It never deletes Canarealm's own clients,
+  client scopes they use, or Keycloak's built-in clients, roles and client scopes.
+- **Only what the writer may do.** Removing a `realm-management` role such as `manage-users` from a
+  composite role needs a writer that holds that role itself. Undo plans such a step only when the role is
+  listed in `canarealm.undo.writer.admin-roles`; otherwise the step is done by hand.
+- **Every undo is recorded** in Canarealm (who, when, what, each step's outcome) and, with admin events on,
+  in Keycloak. The "fixed" alert of a problem that an undo fixed carries the Canarealm user name.
+
+Without the writer settings, Undo only shows what it would do; without a license, or with
+`canarealm.undo.enabled=false`, it does not exist at all. How to create the writer and what Undo does are in
+[docs/undo.md](undo.md).
 
 ## How releases are built
 

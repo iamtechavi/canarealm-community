@@ -243,7 +243,8 @@ below. `V2__changes_problems_alerts.sql` adds the change items, admin events, pr
 outbox, described in [changes-and-rules.md](changes-and-rules.md#what-is-stored) and
 [alerts.md](alerts.md#what-is-stored). `V3__token_canary.sql` adds the token canary's runs and failed
 expectations ([canary.md](canary.md#what-is-stored)) and the short chat form of each alert.
-`V4__problem_acceptance.sql` records who accepted a problem, when and why. The web interface reads these
+`V4__problem_acceptance.sql` records who accepted a problem, when and why, and `V5__undo.sql` the undo
+audit (`undo_run`, `undo_step`, see [undo.md](undo.md#audit-and-logs)). The web interface reads these
 tables to show the snapshots of each change side by side ([web-ui.md](web-ui.md#a-change-changesid)).
 The same SQL runs on H2 (PostgreSQL mode) and PostgreSQL. It avoids `JSONB`, `SERIAL`, `ON CONFLICT` and
 `MERGE`.

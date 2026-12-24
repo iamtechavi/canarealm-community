@@ -34,6 +34,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -208,6 +209,49 @@ class ChangeAnalyzerTest {
                     .contains("Other changes in the same snapshot\n- Realm role SALES_MANAGER was deleted");
         });
         assertThat(store.openProblems(1)).isEmpty();
+    }
+
+    @Test
+    void aFixNoteComesFirstInTheReasonOfTheFixedProblemAndItsAlert() {
+        breakTokens();
+        answer = request -> serving("01-break-tokens", "02-fix-tokens");
+        store.lastCheckStart(FIX_START.minusSeconds(5));
+        List<Long> asked = new ArrayList<>();
+        ChangeAnalyzer noting = new ChangeAnalyzer(TARGET, new AdminEventReader(api), store, FreeRules.all(),
+                Set.of("mail"), Clock.fixed(Instant.parse("2026-12-21T10:00:00Z"), ZoneOffset.UTC), Set.of(),
+                (change, problem) -> {
+                    asked.add(problem.id());
+                    return Optional.of("it was undone in Canarealm by admin (administrator password),\nundo 1");
+                });
+
+        noting.changeStored(change(3, LabSamples.incident(), LabSamples.pristine(), FIX_END.plusMillis(200)));
+
+        assertThat(asked).containsExactly(1L);
+        assertThat(store.saved().getLast().resolved()).singleElement().satisfies(resolved -> {
+            assertThat(resolved.reason()).isEqualTo("it was undone in Canarealm by admin (administrator password), undo 1;"
+                    + " role SALES_MANAGER is no longer in the scope mapping of client scope 'roles', so the scope applies"
+                    + " to every user and service account again");
+            assertThat(resolved.notifications().getFirst().alert().body()).contains("Closed because it was undone in"
+                    + " Canarealm by admin (administrator password), undo 1; role SALES_MANAGER is no longer");
+        });
+    }
+
+    @Test
+    void aFailingFixNoteLeavesTheReasonAsItIs() {
+        breakTokens();
+        answer = request -> serving("01-break-tokens", "02-fix-tokens");
+        store.lastCheckStart(FIX_START.minusSeconds(5));
+        ChangeAnalyzer noting = new ChangeAnalyzer(TARGET, new AdminEventReader(api), store, FreeRules.all(),
+                Set.of("mail"), Clock.fixed(Instant.parse("2026-12-21T10:00:00Z"), ZoneOffset.UTC), Set.of(),
+                (change, problem) -> {
+                    throw new IllegalStateException("broken");
+                });
+
+        noting.changeStored(change(3, LabSamples.incident(), LabSamples.pristine(), FIX_END.plusMillis(200)));
+
+        assertThat(store.saved().getLast().resolved()).singleElement().satisfies(resolved -> assertThat(resolved.reason())
+                .isEqualTo("role SALES_MANAGER is no longer in the scope mapping of client scope 'roles', so the scope"
+                        + " applies to every user and service account again"));
     }
 
     @Test

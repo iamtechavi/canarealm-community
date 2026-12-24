@@ -143,7 +143,8 @@ the default interval), which expires with the realm's other events. A canary log
 - Every `canarealm.canary.interval` (default 5 minutes), the first run `canarealm.canary.initial-delay`
   (30 seconds) after startup.
 - Right after every check that stored a change, so a change that breaks tokens is confirmed within
-  seconds. Keycloak applies a change to the very next token.
+  seconds. Keycloak applies a change to the very next token. This includes the check that follows an undo
+  ([undo.md](undo.md)), so the canary confirms that the undo brought the tokens back.
 - Runs never overlap. A run that is requested while one is going on is done once, right after it, with
   the trigger of that request (`after-change` wins when both were asked for).
 - When a failed run opens a DANGER problem and the canary has passed before, it first checks the realm

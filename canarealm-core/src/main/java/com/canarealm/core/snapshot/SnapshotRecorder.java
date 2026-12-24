@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -66,6 +67,22 @@ public final class SnapshotRecorder {
         }
         try {
             return Optional.of(runCheck());
+        } finally {
+            running.unlock();
+        }
+    }
+
+    public <T> Optional<T> exclusive(Duration waitForRunningCheck, Supplier<T> work) {
+        try {
+            if (!running.tryLock(waitForRunningCheck.toMillis(), TimeUnit.MILLISECONDS)) {
+                return Optional.empty();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(work.get());
         } finally {
             running.unlock();
         }

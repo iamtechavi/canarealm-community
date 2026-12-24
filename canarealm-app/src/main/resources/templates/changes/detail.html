@@ -22,6 +22,15 @@
       <p th:each="fixed : ${change.fixed()}"><a th:href="@{/problems/{id}(id=${fixed.id()})}" th:text="'Problem ' + ${fixed.id()} + ': ' + ${fixed.title()}">Problem 1</a></p>
     </th:block>
   </aside>
+  <section class="card" aria-labelledby="undo-h" th:if="${action != null}">
+    <div class="card-head"><h2 id="undo-h" class="card-title"><i class="pi pi-undo" aria-hidden="true"></i><span th:text="${action.title()}">Undo this change</span></h2></div>
+    <p th:text="${action.text()}">Canarealm can put back what this change did in Keycloak. You see each step first, and nothing changes until you confirm.</p>
+    <p class="card-actions" th:if="${action.button() or action.link()}">
+      <a th:if="${action.button()}" th:href="@{${action.href()}}" role="button" class="secondary"><i class="pi pi-undo" aria-hidden="true"></i><span th:text="${action.label()}">Undo…</span></a>
+      <a th:if="${action.link()}" th:href="@{${action.linkHref()}}" th:text="${action.linkLabel()}">Undo 1</a>
+    </p>
+  </section>
+  <section th:replace="~{undo/parts :: history(${undoRuns}, 'Undo history of change ' + ${change.id()})}"></section>
   <p class="banner banner-info" th:if="${change.analysisNote() != null}" th:text="${change.analysisNote()}">Who could not be fully checked.</p>
   <p class="banner banner-warning" th:if="${change.analysisError() != null}" th:text="'This change could not be analysed yet (attempt ' + ${change.analysisAttempts()} + ' of 5): ' + ${change.analysisError()}">Analysis failed.</p>
   <p class="banner banner-neutral" th:if="${!change.analysed() and change.analysisError() == null}">This change is not analysed yet. Canarealm analyses it at the start of the next check.</p>

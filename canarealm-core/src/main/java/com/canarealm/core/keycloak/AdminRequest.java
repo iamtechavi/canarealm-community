@@ -19,6 +19,9 @@ public record AdminRequest(List<String> path, Map<String, String> query) {
             if (segment.isBlank()) {
                 throw new IllegalArgumentException("admin API path segments must not be blank");
             }
+            if (segment.equals(".") || segment.equals("..")) {
+                throw new IllegalArgumentException("admin API path segments must not be '.' or '..'");
+            }
         }
         query = Collections.unmodifiableMap(new LinkedHashMap<>(query));
     }
