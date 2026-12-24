@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{error-head :: errorhead('This form has expired')}"></head>
+<body class="plain-page">
+<main id="main" class="plain-main" tabindex="-1">
+  <div class="card notice">
+    <p th:replace="~{fragments/page :: brand}"></p>
+    <span class="notice-icon" aria-hidden="true"><i class="pi pi-clock"></i></span>
+    <h1>This form has expired</h1>
+    <p>Go back, reload the page and try again.</p>
+    <p><a class="btn" th:href="@{/}"><i class="pi pi-home" aria-hidden="true"></i>Back to the dashboard</a></p>
+  </div>
+</main>
+</body>
+</html>

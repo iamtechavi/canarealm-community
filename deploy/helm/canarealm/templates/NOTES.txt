@@ -1,0 +1,29 @@
+Canarealm {{ .Values.image.tag | default .Chart.AppVersion }} watches the realm '{{ .Values.keycloak.realm }}' at {{ .Values.keycloak.url }}.
+
+Open the web interface:
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ . }}/
+{{- end }}
+{{- else }}
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "canarealm.fullname" . }} 8190:{{ .Values.service.port }}
+  and then http://localhost:8190
+{{- end }}
+
+Sign in as '{{ .Values.admin.username }}' with the password whose bcrypt hash is the key admin-password of the Secret '{{ .Values.secrets.existingSecret }}'.
+
+Every check writes one log line; the first one comes about 10 seconds after the start:
+  kubectl --namespace {{ .Release.Namespace }} logs deploy/{{ include "canarealm.fullname" . }} | grep -E 'Check [0-9]+ of realm'
+{{- if and (or .Values.ingress.enabled .Values.forwardedHeaders.enabled) (not .Values.forwardedHeaders.trustedProxies) (not .Values.networkPolicy.enabled) }}
+
+WARNING: Canarealm reads forwarded headers from every private address, so any pod that reaches it directly
+can choose the address the sign-in lockout sees. Set forwardedHeaders.trustedProxies to the address of your
+ingress controller, or turn on networkPolicy so that only the ingress controller reaches the pod.
+{{- end }}
+{{- if and (eq .Values.database.type "h2") (not .Values.persistence.enabled) }}
+
+WARNING: persistence is off. The H2 database is in an emptyDir and is lost with the pod.
+{{- end }}
+
+Canarealm runs as one replica: do not scale it. After a change to the Secret, restart it:
+  kubectl --namespace {{ .Release.Namespace }} rollout restart deploy/{{ include "canarealm.fullname" . }}

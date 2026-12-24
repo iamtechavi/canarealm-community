@@ -1,0 +1,7 @@
+Canarealm
+Copyright 2026 Techavi
+
+The web interface contains these third-party files, each under its own license:
+- htmx 2.0.11, Zero-Clause BSD (canarealm-app/src/main/resources/static/assets/vendor/htmx-2.0.11/LICENSE.txt)
+- Geist and Geist Mono 1.10.0 fonts, SIL Open Font License 1.1 (canarealm-app/src/main/resources/static/assets/vendor/geist-1.10.0/LICENSE.txt)
+- PrimeIcons 7.0.0, MIT (canarealm-app/src/main/resources/static/assets/vendor/primeicons-7.0.0/LICENSE.txt)

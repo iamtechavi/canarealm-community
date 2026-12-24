@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<form th:fragment="acceptform(problem, reason, error, dialog)" method="post" th:action="@{/problems/{id}/accept(id=${problem.id()})}" class="accept-form" th:with="suffix=${dialog} ? '-dialog' : ''">
+  <div class="dialog-head">
+    <h2 class="dialog-title" th:id="'accept-h' + ${suffix}" th:text="'Accept problem ' + ${problem.id()} + '?'">Accept problem 1?</h2>
+    <button th:if="${dialog}" type="submit" formmethod="dialog" formnovalidate class="icon-btn dialog-close" aria-label="Close" title="Close"><i class="pi pi-times" aria-hidden="true"></i></button>
+  </div>
+  <div class="dialog-body">
+    <p th:id="'accept-intro' + ${suffix}">Accept a problem when the change is intended. Canarealm closes it as <strong>accepted</strong> and sends no "fixed" alert. The current setting becomes the accepted state: if it changes again later, Canarealm opens a new problem.</p>
+    <p class="banner banner-danger" th:id="'accept-danger' + ${suffix}" th:if="${problem.severity() == 'danger'}">This is a <strong>DANGER</strong> problem: tokens may be missing roles or claims right now. Accept it only if you are sure the change is intended.</p>
+    <p class="banner banner-warning" th:id="'accept-canary' + ${suffix}" th:if="${problem.canary()}">The token canary checks again at its next run. If the token still breaks an expectation, a new problem opens. If the new token content is intended, change the canary expectations (canarealm.canary.expect) instead.</p>
+    <div class="field">
+      <label th:for="'reason' + ${suffix}">Reason (required)</label>
+      <textarea th:id="'reason' + ${suffix}" name="reason" rows="3" required
+                th:minlength="${minReason}" th:maxlength="${maxReason}"
+                th:aria-describedby="${error != null} ? ${'reason-hint' + suffix + ' reason-error' + suffix} : ${'reason-hint' + suffix}"
+                th:aria-invalid="${error != null} ? 'true' : null"
+                th:autofocus="${error != null}"
+                th:text="${reason}"></textarea>
+      <small class="hint" th:id="'reason-hint' + ${suffix}">Shown on this problem's page. For example: "Intended, shop-web no longer needs the email scope (ticket OPS-123)."</small>
+      <p th:if="${error != null}" th:id="'reason-error' + ${suffix}" class="message message-error" role="alert" th:text="${error}">Enter a reason, at least 3 characters.</p>
+    </div>
+  </div>
+  <div class="dialog-actions">
+    <button th:if="${dialog}" type="submit" formmethod="dialog" formnovalidate class="secondary btn-text"><i class="pi pi-times" aria-hidden="true"></i>Cancel</button>
+    <a th:unless="${dialog}" th:href="@{/problems/{id}(id=${problem.id()})}" role="button" class="secondary btn-text"><i class="pi pi-times" aria-hidden="true"></i>Cancel</a>
+    <button type="submit"><i class="pi pi-check" aria-hidden="true"></i><span th:text="'Accept problem ' + ${problem.id()}">Accept problem 1</span></button>
+  </div>
+</form>
+</body>
+</html>

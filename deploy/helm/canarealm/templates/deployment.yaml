@@ -1,0 +1,157 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "canarealm.fullname" . }}
+  labels:
+    {{- include "canarealm.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "canarealm.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "canarealm.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "canarealm.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      containers:
+        - name: canarealm
+          image: {{ include "canarealm.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8190
+              protocol: TCP
+          env:
+            - name: CANAREALM_KEYCLOAK_URL
+              value: {{ .Values.keycloak.url | quote }}
+            - name: CANAREALM_KEYCLOAK_REALM
+              value: {{ .Values.keycloak.realm | quote }}
+            - name: CANAREALM_KEYCLOAK_CHECKINTERVAL
+              value: {{ .Values.keycloak.checkInterval | quote }}
+            - name: CANAREALM_KEYCLOAK_READER_CLIENTID
+              value: {{ .Values.keycloak.readerClientId | quote }}
+            - name: CANAREALM_KEYCLOAK_CANARY_CLIENTID
+              value: {{ .Values.keycloak.canaryClientId | quote }}
+            - name: CANAREALM_UI_ADMIN_USERNAME
+              value: {{ .Values.admin.username | quote }}
+            - name: CANAREALM_DATA_DIR
+              value: /data
+            {{- with .Values.publicUrl }}
+            - name: CANAREALM_PUBLICURL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if or .Values.ingress.enabled .Values.forwardedHeaders.enabled }}
+            - name: SERVER_FORWARDHEADERSSTRATEGY
+              value: native
+            {{- end }}
+            {{- with .Values.forwardedHeaders.trustedProxies }}
+            - name: SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .Values.mail.enabled }}
+            - name: CANAREALM_ALERTS_MAIL_ENABLED
+              value: "true"
+            - name: CANAREALM_ALERTS_MAIL_FROM
+              value: {{ .Values.mail.from | quote }}
+            - name: CANAREALM_ALERTS_MAIL_TO
+              value: {{ join "," .Values.mail.to | quote }}
+            - name: SPRING_MAIL_HOST
+              value: {{ .Values.mail.host | quote }}
+            - name: SPRING_MAIL_PORT
+              value: {{ .Values.mail.port | quote }}
+            {{- with .Values.mail.username }}
+            - name: SPRING_MAIL_USERNAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .Values.mail.starttls }}
+            - name: SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE
+              value: "true"
+            - name: SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED
+              value: "true"
+            {{- end }}
+            {{- if .Values.mail.ssl }}
+            - name: SPRING_MAIL_SSL_ENABLED
+              value: "true"
+            {{- end }}
+            {{- include "canarealm.secretEnv" (dict "name" "SPRING_MAIL_PASSWORD" "secret" .Values.secrets.existingSecret "key" "mail-password" "optional" true) | nindent 12 }}
+            {{- end }}
+            {{- if eq .Values.database.type "postgresql" }}
+            - name: SPRING_DATASOURCE_URL
+              value: {{ .Values.database.url | quote }}
+            - name: SPRING_DATASOURCE_USERNAME
+              value: {{ .Values.database.username | quote }}
+            {{- include "canarealm.secretEnv" (dict "name" "SPRING_DATASOURCE_PASSWORD" "secret" .Values.secrets.existingSecret "key" "database-password" "optional" false) | nindent 12 }}
+            {{- end }}
+            {{- include "canarealm.secretEnv" (dict "name" "CANAREALM_KEYCLOAK_READER_CLIENTSECRET" "secret" .Values.secrets.existingSecret "key" "reader-client-secret" "optional" false) | nindent 12 }}
+            {{- include "canarealm.secretEnv" (dict "name" "CANAREALM_KEYCLOAK_CANARY_CLIENTSECRET" "secret" .Values.secrets.existingSecret "key" "canary-client-secret" "optional" true) | nindent 12 }}
+            {{- include "canarealm.secretEnv" (dict "name" "CANAREALM_UI_ADMIN_PASSWORD" "secret" .Values.secrets.existingSecret "key" "admin-password" "optional" false) | nindent 12 }}
+            {{- include "canarealm.secretEnv" (dict "name" "CANAREALM_UI_OIDC_CLIENTSECRET" "secret" .Values.secrets.existingSecret "key" "oidc-client-secret" "optional" true) | nindent 12 }}
+            {{- include "canarealm.secretEnv" (dict "name" "CANAREALM_ALERTS_TELEGRAM_BOTTOKEN" "secret" .Values.secrets.existingSecret "key" "telegram-bot-token" "optional" true) | nindent 12 }}
+            {{- include "canarealm.secretEnv" (dict "name" "CANAREALM_ALERTS_SLACK_WEBHOOKURL" "secret" .Values.secrets.existingSecret "key" "slack-webhook-url" "optional" true) | nindent 12 }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          startupProbe:
+            {{- toYaml .Values.startupProbe | nindent 12 }}
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          {{- if include "canarealm.usesClaim" . }}
+          persistentVolumeClaim:
+            claimName: {{ include "canarealm.claimName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ .Values.tmpSizeLimit }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

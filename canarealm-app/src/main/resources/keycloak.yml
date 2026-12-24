@@ -1,0 +1,20 @@
+canarealm:
+  keycloak:
+    url: ""
+    realm: ""
+    reader:
+      client-id: canarealm-reader
+      client-secret: ""
+    canary:
+      client-id: canarealm-canary
+      client-secret: ""
+    check-interval: PT5M
+
+spring:
+  http:
+    clients:
+      imperative:
+        factory: jdk
+      connect-timeout: 5s
+      read-timeout: 30s
+      redirects: dont-follow

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('canary')}"></th:block>
+<main id="main" class="main" tabindex="-1">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Monitoring</p>
+      <h1>Token canary <span class="badge badge-outline" th:text="${pro.offBadge()}">Pro feature</span></h1>
+      <p class="page-sub">A test login that checks that tokens still carry roles, audiences and claims.</p>
+    </div>
+  </div>
+  <section class="card pro-placeholder" aria-label="About this Pro feature">
+    <div class="pro-icon" aria-hidden="true"><i class="pi pi-lock"></i></div>
+    <div class="pro-text">
+      <p>The token canary is a Canarealm Pro feature. It logs in to Keycloak as a test client every few minutes and right after every change, and checks that the token still has the roles, audiences and claims your applications need. It finds broken tokens even when the cause is not in the realm settings.</p>
+      <th:block th:if="${pro.installed()}">
+        <p>This installation has no Canarealm Pro license, so the canary is off. Snapshots, changes, the free risk rules, problems and e-mail alerts work without a license.</p>
+        <p>To use it, add a Canarealm Pro license and restart Canarealm. How to set up the canary client is in the documentation (docs/canary.md).</p>
+      </th:block>
+      <th:block th:unless="${pro.installed()}">
+        <p>This build of Canarealm has no Pro module, so the canary is not part of it. Snapshots, changes, the free risk rules, problems and e-mail alerts are all here.</p>
+        <p>The canary comes with the official Canarealm image together with a Canarealm Pro license. How it works is in the documentation (docs/canary.md).</p>
+      </th:block>
+    </div>
+  </section>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

@@ -1,0 +1,9 @@
+logging:
+  pattern:
+    console: '%clr(\(%level\)) \(%d{yyyy-MM-dd HH:mm:ss.SSS}\) \(%t\) \(%logger{0}:%L\) %replace(%clr(\(%X{traceId},%X{spanId}\) ){magenta}){"^(\e\[35m)?\(,\) (\e\[0;39m)?$", ""}%m%n%wEx'
+    file: '\(%level\) \(%d{yyyy-MM-dd HH:mm:ss.SSS}\) \(%t\) \(%logger{0}:%L\) %replace(\(%X{traceId},%X{spanId}\) ){"^\(,\) $", ""}%m%n%wEx'
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 30
+      total-size-cap: 500MB

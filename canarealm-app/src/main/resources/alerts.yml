@@ -1,0 +1,39 @@
+canarealm:
+  public-url: ""
+  alerts:
+    mail:
+      enabled: false
+      from: ""
+      to: []
+      subject-prefix: "[Canarealm]"
+    telegram:
+      enabled: false
+      api-url: https://api.telegram.org
+      bot-token: ""
+      chat-id: ""
+    slack:
+      enabled: false
+      webhook-url: ""
+    sender:
+      interval: PT30S
+      initial-delay: PT15S
+      batch-size: 20
+      max-attempts: 10
+      first-retry: PT30S
+      max-retry: PT30M
+  problems:
+    accepted: []
+
+spring:
+  mail:
+    default-encoding: UTF-8
+    properties:
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
+      "[mail.smtp.sendpartial]": true
+
+management:
+  health:
+    mail:
+      enabled: false

@@ -1,0 +1,10 @@
+canarealm:
+  scheduler:
+    enabled: true
+    initial-delay: PT10S
+
+spring:
+  task:
+    scheduling:
+      pool:
+        size: 2

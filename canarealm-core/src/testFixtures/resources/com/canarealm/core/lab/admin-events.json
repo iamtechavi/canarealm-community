@@ -1,0 +1,329 @@
+{
+ "01-break-tokens": {
+  "events": [
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "1424be3d-cfd0-4b78-a5b3-76d28c413a50",
+    "operationType": "CREATE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "client-scopes/bf774f28-a6ce-40bb-b47b-411e1269c083/scope-mappings/realm",
+    "resourceType": "REALM_SCOPE_MAPPING",
+    "time": 1797788541943
+   },
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "969c0bb7-f928-43b4-94a8-eff95c31fef8",
+    "operationType": "CREATE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "roles/SALES_MANAGER",
+    "resourceType": "REALM_ROLE",
+    "time": 1797788541823
+   }
+  ],
+  "window": [
+   1797788541594,
+   1797788541968
+  ]
+ },
+ "02-fix-tokens": {
+  "events": [
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "2d62bbb2-6693-4294-abda-8479ea29c35f",
+    "operationType": "DELETE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "roles/SALES_MANAGER",
+    "resourceType": "REALM_ROLE",
+    "time": 1797788623374
+   },
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "26c9ce0b-cd94-403e-8bae-06dd17e8280b",
+    "operationType": "DELETE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "client-scopes/bf774f28-a6ce-40bb-b47b-411e1269c083/scope-mappings/realm",
+    "resourceType": "REALM_SCOPE_MAPPING",
+    "time": 1797788623264
+   }
+  ],
+  "window": [
+   1797788623150,
+   1797788623418
+  ]
+ },
+ "03-delete-mapped-role": {
+  "events": [
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "957e884a-5c0a-422c-8e5d-b66060c3bc0f",
+    "operationType": "DELETE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "roles/SALES_MANAGER",
+    "resourceType": "REALM_ROLE",
+    "time": 1797788639420
+   }
+  ],
+  "window": [
+   1797788639397,
+   1797788639446
+  ]
+ },
+ "04-client-default-scope-removed": {
+  "events": [
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "727331e4-1db0-4f5b-866e-4bb27cd2d2dc",
+    "operationType": "DELETE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "clients/6b897c0c-c64a-4c66-b859-4de1b9181b8d/default-client-scopes/bf774f28-a6ce-40bb-b47b-411e1269c083",
+    "resourceType": "CLIENT_SCOPE_CLIENT_MAPPING",
+    "time": 1797788661635
+   }
+  ],
+  "window": [
+   1797788661614,
+   1797788661660
+  ]
+ },
+ "06-realm-default-scope-removed": {
+  "events": [
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "4b5cd912-0e85-4d7b-806c-93360e58ef3c",
+    "operationType": "DELETE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "default-default-client-scopes/bf774f28-a6ce-40bb-b47b-411e1269c083",
+    "resourceType": "CLIENT_SCOPE",
+    "time": 1797788673474
+   }
+  ],
+  "window": [
+   1797788673457,
+   1797788673496
+  ]
+ },
+ "08-client-scope-default-to-optional": {
+  "events": [
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "c5aafe7d-40d1-46fc-b9ca-aa81f6694e7a",
+    "operationType": "CREATE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "clients/6b897c0c-c64a-4c66-b859-4de1b9181b8d/optional-client-scopes/bf774f28-a6ce-40bb-b47b-411e1269c083",
+    "resourceType": "CLIENT_SCOPE_CLIENT_MAPPING",
+    "time": 1797788688916
+   },
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "14d8e585-f643-4d22-bf22-70b09d04335b",
+    "operationType": "DELETE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "clients/6b897c0c-c64a-4c66-b859-4de1b9181b8d/default-client-scopes/bf774f28-a6ce-40bb-b47b-411e1269c083",
+    "resourceType": "CLIENT_SCOPE_CLIENT_MAPPING",
+    "time": 1797788688899
+   }
+  ],
+  "window": [
+   1797788688881,
+   1797788688936
+  ]
+ },
+ "10-mapper-deleted": {
+  "events": [
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "97b6d3e2-e7ef-4aae-a82f-f05cc3f15c66",
+    "operationType": "DELETE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "client-scopes/bf774f28-a6ce-40bb-b47b-411e1269c083/protocol-mappers/models/d2aa8252-5787-485d-884b-f8633855c191",
+    "resourceType": "PROTOCOL_MAPPER",
+    "time": 1797788702997
+   }
+  ],
+  "window": [
+   1797788702983,
+   1797788703021
+  ]
+ },
+ "13-mapper-config-changed": {
+  "events": [
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "a4cc71f9-8d37-4be1-8918-fa3d54bdabdd",
+    "operationType": "UPDATE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "client-scopes/bf774f28-a6ce-40bb-b47b-411e1269c083/protocol-mappers/models/ec4a6a2a-ea9d-49d2-a2d6-ce03760d5c1e",
+    "resourceType": "PROTOCOL_MAPPER",
+    "time": 1797788736261
+   }
+  ],
+  "window": [
+   1797788736236,
+   1797788736286
+  ]
+ },
+ "20-client-created": {
+  "events": [
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "4e884817-0f5f-4314-bbdf-8b10e995ebbb",
+    "operationType": "CREATE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "clients/9f0935eb-3295-426c-9abd-262d12d4e0e3",
+    "resourceType": "CLIENT",
+    "time": 1797788828835
+   }
+  ],
+  "window": [
+   1797788828806,
+   1797788828861
+  ]
+ },
+ "21-client-deleted": {
+  "events": [
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "f2b1f6d8-1d2f-43c6-866b-f498c8da30c3",
+    "operationType": "DELETE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "clients/9f0935eb-3295-426c-9abd-262d12d4e0e3",
+    "resourceType": "CLIENT",
+    "time": 1797788845876
+   }
+  ],
+  "window": [
+   1797788845796,
+   1797788845901
+  ]
+ },
+ "22-client-role-scope-mapping-added": {
+  "events": [
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "2c6b665f-3c62-49cb-b6f8-58e78adaee0a",
+    "operationType": "CREATE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "client-scopes/bf774f28-a6ce-40bb-b47b-411e1269c083/scope-mappings/clients/a3936147-d386-4547-833f-717b59823de3",
+    "resourceType": "CLIENT_SCOPE_MAPPING",
+    "time": 1797788873863
+   }
+  ],
+  "window": [
+   1797788873849,
+   1797788873888
+  ]
+ },
+ "24-realm-setting-changed": {
+  "events": [
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "1436e6e8-7202-4f49-8c03-f8b4f2538b1b",
+    "operationType": "UPDATE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourceType": "REALM",
+    "time": 1797788889909
+   }
+  ],
+  "window": [
+   1797788889875,
+   1797788889947
+  ]
+ },
+ "42-reader-permission-lost": {
+  "events": [
+   {
+    "authDetails": {
+     "clientId": "85f88d82-ca93-488f-b1d4-bb44e4e8b047",
+     "ipAddress": "172.29.0.1",
+     "realmId": "2d06b07e-4a2c-4f92-88f6-f6fb2b4ba3d4",
+     "userId": "b0c97eea-2429-4ae2-bf13-f2ef74d962b5"
+    },
+    "id": "30e0a170-2238-4f1f-afba-9f51e6fb906c",
+    "operationType": "DELETE",
+    "realmId": "96428039-acbb-4365-9498-12594e8968ec",
+    "resourcePath": "users/0e594d19-94b6-44bb-8e80-1ab83f332784/role-mappings/clients/ca8ec163-f719-4f72-8f83-46214b9b88e5",
+    "resourceType": "CLIENT_ROLE_MAPPING",
+    "time": 1797789281249
+   }
+  ],
+  "window": [
+   1797789281223,
+   1797789281277
+  ]
+ }
+}

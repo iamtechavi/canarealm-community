@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('changes')}"></th:block>
+<main id="main" class="main" tabindex="-1">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Monitoring</p>
+      <h1>Changes</h1>
+      <p class="page-sub">Each change is a saved snapshot that differs from the one before it. Newest first.</p>
+    </div>
+  </div>
+  <div class="card" th:if="${snapshots.baseline() == null or changes.total() == 0}">
+    <div class="empty-state">
+      <i class="pi pi-inbox" aria-hidden="true"></i>
+      <p th:if="${snapshots.baseline() == null}">No snapshot yet. The first check runs shortly after startup.</p>
+      <p th:if="${snapshots.baseline() != null and changes.total() == 0}">No changes yet — the first snapshot is the baseline. Canarealm lists a change here when a later check finds a difference.</p>
+      <p class="meta" th:if="${snapshots.baseline() != null}">Baseline: snapshot <span th:text="${snapshots.baseline().id()}">1</span>, taken <time th:replace="~{fragments/page :: when(${snapshots.baseline().capturedAt()})}"></time>.</p>
+    </div>
+  </div>
+  <section class="card table-card" aria-labelledby="changes-h" th:if="${changes.total() > 0}">
+    <div class="card-head">
+      <div>
+        <h2 id="changes-h" class="card-title">All changes</h2>
+        <p class="card-sub" th:if="${snapshots.baseline() != null}">Baseline: snapshot <span th:text="${snapshots.baseline().id()}">1</span>, taken <time th:replace="~{fragments/page :: when(${snapshots.baseline().capturedAt()})}"></time>.</p>
+      </div>
+    </div>
+    <div class="table-scroll" role="region" aria-label="Changes" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Changes, newest first</caption>
+        <thead>
+          <tr><th scope="col">Change</th><th scope="col">Detected</th><th scope="col">What changed</th><th scope="col" class="col-optional">Who</th><th scope="col">Problems</th></tr>
+        </thead>
+        <tbody>
+          <tr th:each="change : ${changes.changes()}">
+            <th scope="row"><a th:href="@{/changes/{id}(id=${change.id()})}" th:text="'Change ' + ${change.id()}">Change 1</a></th>
+            <td class="nowrap"><time th:datetime="${fmt.iso(change.detectedAt())}" th:text="${fmt.time(change.detectedAt())}"></time><br><span class="meta" th:text="${fmt.ago(change.detectedAt())}">2 minutes ago</span></td>
+            <td class="cell-title">
+              <span th:if="${change.firstSentence() != null}" th:text="${fmt.cut(change.firstSentence()) + (change.itemCount() > 1 ? ' and ' + fmt.plural(change.itemCount() - 1, 'more change') : '')}">Role SALES_MANAGER was added</span>
+              <span class="badge badge-neutral" th:if="${change.format()}">New baseline</span>
+              <span class="badge badge-neutral" th:if="${change.permission()}">Permission</span>
+              <span class="badge badge-warning" th:if="${!change.analysed() or change.analysisError() != null}">Analysis pending</span>
+              <span class="meta" th:if="${change.analysisError() != null}" th:text="'Not analysed yet, attempt ' + ${change.analysisAttempts()} + ' of 5: ' + ${fmt.cut(change.analysisError(), 120)}"></span>
+            </td>
+            <td class="col-optional cell-who" th:text="${change.who() == null ? '—' : change.who()}">an administrator of another realm</td>
+            <td class="cell-links">
+              <th:block th:each="opened : ${change.opened()}"><span>Opened: <a th:href="@{/problems/{id}(id=${opened.id()})}" th:text="'problem ' + ${opened.id()}">problem 1</a> <strong th:replace="~{fragments/page :: severity(${opened.severity()})}"></strong></span><br></th:block>
+              <th:block th:each="fixed : ${change.fixed()}"><span>Fixed: <a th:href="@{/problems/{id}(id=${fixed.id()})}" th:text="'problem ' + ${fixed.id()}">problem 1</a></span><br></th:block>
+              <span class="meta" th:if="${change.opened().isEmpty() and change.fixed().isEmpty()}">None</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <nav th:replace="~{fragments/page :: pager(${pager}, 'Changes')}"></nav>
+  </section>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

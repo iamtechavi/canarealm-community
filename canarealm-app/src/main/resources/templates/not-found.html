@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('')}"></th:block>
+<main id="main" class="main" tabindex="-1">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="card notice">
+    <span class="notice-icon" aria-hidden="true"><i class="pi pi-search"></i></span>
+    <h1>Not found</h1>
+    <p th:text="${text}">There is no problem 42 in this Canarealm.</p>
+    <p><a class="btn" th:href="@{/}"><i class="pi pi-home" aria-hidden="true"></i>Back to the dashboard</a></p>
+  </div>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

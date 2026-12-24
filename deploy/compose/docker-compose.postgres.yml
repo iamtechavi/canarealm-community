@@ -1,0 +1,43 @@
+services:
+  canarealm:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/canarealm
+      SPRING_DATASOURCE_USERNAME: canarealm
+      SPRING_DATASOURCE_PASSWORD: ${CANAREALM_DB_PASSWORD:?set CANAREALM_DB_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    container_name: canarealm-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: canarealm
+      POSTGRES_USER: canarealm
+      POSTGRES_PASSWORD: ${CANAREALM_DB_PASSWORD:?set CANAREALM_DB_PASSWORD in .env}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /var/run/postgresql:rw,noexec,nosuid,size=1m
+    security_opt:
+      - no-new-privileges:true
+    shm_size: 128m
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "canarealm", "-d", "canarealm", "-h", "127.0.0.1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 2s
+      retries: 6
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+volumes:
+  postgres:

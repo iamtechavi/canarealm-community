@@ -1,0 +1,41 @@
+# LAB ONLY secrets
+canarealm:
+  keycloak:
+    url: http://localhost:8180
+    realm: shop
+    reader:
+      client-id: canarealm-reader
+      client-secret: canarealm-reader-lab-secret
+    canary:
+      client-id: canarealm-canary
+      client-secret: canarealm-canary-lab-secret
+    check-interval: PT5M
+  canary:
+    expect:
+      realm-roles:
+        - canarealm-canary-role
+      client-roles:
+        - client: shop-api
+          role: orders:read
+      audience:
+        - shop-api
+      max-lifetime: PT10M
+  ui:
+    admin:
+      password: "{noop}canarealm-admin-lab-password"
+    oidc:
+      enabled: true
+      issuer-uri: http://localhost:8180/realms/staff
+      client-id: canarealm-ui
+      client-secret: canarealm-ui-lab-secret
+  alerts:
+    mail:
+      enabled: true
+      from: canarealm@lab.local
+      to:
+        - secops@lab.local
+
+spring:
+  mail:
+    host: localhost
+    port: 1025

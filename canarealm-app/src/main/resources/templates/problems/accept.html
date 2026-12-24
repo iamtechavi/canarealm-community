@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('problems')}"></th:block>
+<main id="main" class="main" tabindex="-1">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <nav class="eyebrow" aria-label="Breadcrumb"><ol class="breadcrumb"><li>Monitoring</li><li><a th:href="@{/problems}">Problems</a></li><li><a th:href="@{/problems/{id}(id=${problem.id()})}" th:text="'Problem ' + ${problem.id()}">Problem 1</a></li><li aria-current="page">Accept</li></ol></nav>
+      <h1 th:text="${problem.title()}">Role SALES_MANAGER was added to client scope 'roles'</h1>
+    </div>
+  </div>
+  <div class="card form-card">
+    <form th:replace="~{problems/accept-form :: acceptform(${problem}, ${reason}, ${error}, false)}"></form>
+  </div>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

@@ -1,0 +1,16 @@
+apiVersion: v2
+name: canarealm
+description: Canarealm watches a Keycloak realm, rates every change by risk and sends alerts
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.29.0-0"
+home: https://github.com/iamtechavi/canarealm-community
+sources:
+  - https://github.com/iamtechavi/canarealm-community
+keywords:
+  - keycloak
+  - security
+  - monitoring
+annotations:
+  artifacthub.io/license: Apache-2.0

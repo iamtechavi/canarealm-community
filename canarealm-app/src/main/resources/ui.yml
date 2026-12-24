@@ -1,0 +1,33 @@
+canarealm:
+  ui:
+    admin:
+      username: admin
+      password: ""
+    login:
+      max-failures: 5
+      lockout: PT1M
+      max-lockout: PT15M
+    session:
+      max-lifetime: PT12H
+    oidc:
+      enabled: false
+      issuer-uri: ""
+      client-id: canarealm-ui
+      client-secret: ""
+      required-role: canarealm-admin
+      required-role-client: ""
+
+server:
+  servlet:
+    session:
+      timeout: 30m
+      tracking-modes: cookie
+      cookie:
+        name: CANAREALM_SESSION
+        http-only: true
+        same-site: lax
+
+spring:
+  thymeleaf:
+    servlet:
+      produce-partial-output-while-processing: false

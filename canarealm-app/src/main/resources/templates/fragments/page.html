@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="pagehead(title)">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
+  <title th:text="${page != null and page.signedIn()} ? ${title + ' · Canarealm · realm ' + page.realm()} : ${title + ' · Canarealm'}">Canarealm</title>
+  <link rel="icon" type="image/svg+xml" th:href="@{/assets/favicon.svg}">
+  <script th:src="@{/assets/theme.js}"></script>
+  <link rel="stylesheet" th:href="@{/assets/vendor/primeicons-7.0.0/primeicons.css}">
+  <link rel="stylesheet" th:href="@{/assets/canarealm.css}">
+  <script th:src="@{/assets/vendor/htmx-2.0.11/htmx.min.js}" defer></script>
+  <script th:src="@{/assets/canarealm.js}" defer></script>
+</head>
+<body>
+<th:block th:fragment="chrome(active)">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <button type="button" class="icon-btn js-only" data-sidebar-toggle aria-controls="sidebar" aria-expanded="true" aria-label="Navigation" title="Navigation"><i class="pi pi-bars" aria-hidden="true"></i></button>
+    <a class="wordmark topbar-wordmark" th:href="@{/}">Canarealm<span class="dot" aria-hidden="true">.</span></a>
+    <p class="topbar-realm" th:title="${'realm ' + page.realm() + ' at ' + page.keycloakUrl()}"><i class="pi pi-server" aria-hidden="true"></i><span>realm <strong th:text="${page.realm()}">shop</strong><span class="topbar-url" th:text="' at ' + ${page.keycloakUrl()}"> at http://localhost:8180</span></span></p>
+    <div class="topbar-actions">
+      <p class="topbar-user" th:title="${'Signed in as ' + page.userName() + ' (' + page.userMethod() + ')'}"><i class="pi pi-user" aria-hidden="true"></i><span>Signed in as <strong th:text="${page.userName()}">admin</strong> <span class="meta" th:text="'(' + ${page.userMethod()} + ')'">(administrator password)</span></span></p>
+      <button type="button" class="icon-btn js-only" data-theme-toggle aria-pressed="false" aria-label="Dark theme" title="Dark theme"><i class="pi pi-sun theme-icon-light" aria-hidden="true"></i><i class="pi pi-moon theme-icon-dark" aria-hidden="true"></i></button>
+      <form method="post" class="signout" th:action="@{/logout}">
+        <button type="submit" class="icon-btn" aria-label="Sign out" title="Sign out"><i class="pi pi-sign-out" aria-hidden="true"></i></button>
+      </form>
+    </div>
+  </header>
+  <nav id="sidebar" class="sidebar" aria-label="Main">
+    <a class="wordmark sidebar-wordmark" th:href="@{/}">Canarealm<span class="dot" aria-hidden="true">.</span></a>
+    <p class="nav-label" id="nav-overview">Overview</p>
+    <ul class="nav-list" aria-labelledby="nav-overview">
+      <li><a th:href="@{/}" th:attr="aria-current=${active == 'dashboard'} ? 'page' : null"><i class="pi pi-fw pi-home" aria-hidden="true"></i>Dashboard</a></li>
+    </ul>
+    <p class="nav-label" id="nav-monitoring">Monitoring</p>
+    <ul class="nav-list" aria-labelledby="nav-monitoring">
+      <li><a th:href="@{/changes}" th:attr="aria-current=${active == 'changes'} ? 'page' : null"><i class="pi pi-fw pi-history" aria-hidden="true"></i>Changes</a></li>
+      <li><a th:href="@{/problems}" th:attr="aria-current=${active == 'problems'} ? 'page' : null"><i class="pi pi-fw pi-exclamation-triangle" aria-hidden="true"></i>Problems<span th:replace="~{fragments/page :: navcount(${page.openProblems()}, ${page.openDanger()}, false)}"></span></a></li>
+      <li><a th:href="@{/canary}" th:attr="aria-current=${active == 'canary'} ? 'page' : null"><i class="pi pi-fw pi-wave-pulse" aria-hidden="true"></i>Token canary</a></li>
+    </ul>
+    <p class="nav-label" id="nav-admin">Administration</p>
+    <ul class="nav-list" aria-labelledby="nav-admin">
+      <li><a th:href="@{/settings}" th:attr="aria-current=${active == 'settings'} ? 'page' : null"><i class="pi pi-fw pi-cog" aria-hidden="true"></i>Settings</a></li>
+      <li><a th:href="@{/licenses}" th:attr="aria-current=${active == 'licenses'} ? 'page' : null"><i class="pi pi-fw pi-book" aria-hidden="true"></i>Third-party licenses</a></li>
+    </ul>
+    <div class="sidebar-foot">
+      <p><i class="pi pi-server" aria-hidden="true"></i><span>realm <strong th:text="${page.realm()}">shop</strong></span></p>
+      <p><i class="pi pi-user" aria-hidden="true"></i><span th:text="${page.userName() + ' (' + page.userMethod() + ')'}">admin (administrator password)</span></p>
+    </div>
+  </nav>
+  <div class="sidebar-mask" data-sidebar-close></div>
+  <div id="status-live" role="status" class="visually-hidden"></div>
+</th:block>
+
+<th:block th:fragment="sitebanners">
+  <p class="banner banner-warning site-banner" th:if="${!#strings.isEmpty(page.warning())}" th:text="${page.warning()}">Warning.</p>
+  <p class="banner banner-warning site-banner" th:if="${page.labProfile()}">Lab profile 'local' is active: lab settings and passwords. Never use it against a real Keycloak.</p>
+</th:block>
+
+<span th:fragment="navcount(open, danger, oob)" id="nav-count" th:attr="hx-swap-oob=${oob} ? 'true' : null"><th:block th:if="${open > 0}"> <span class="count" th:classappend="${danger > 0} ? 'count-danger' : 'count-warning'"><span th:text="${open}">2</span><span class="visually-hidden" th:text="${danger > 0} ? ' open, ' + ${danger} + ' DANGER' : ' open'"> open</span></span></th:block></span>
+
+<p th:fragment="brand" class="wordmark">Canarealm<span class="dot" aria-hidden="true">.</span></p>
+
+<aside th:fragment="authhero" class="auth-hero" aria-label="About Canarealm">
+  <div class="auth-ripples" aria-hidden="true"></div>
+  <div class="auth-dots" aria-hidden="true"></div>
+  <div class="auth-hero-inner">
+    <p class="wordmark auth-wordmark">Canarealm<span class="dot" aria-hidden="true">.</span></p>
+    <div class="auth-copy">
+      <svg class="auth-motif" viewBox="0 0 520 260" aria-hidden="true" focusable="false">
+        <circle class="motif-ring motif-ring-3" cx="260" cy="130" r="124"></circle>
+        <circle class="motif-ring motif-ring-2" cx="260" cy="130" r="92"></circle>
+        <circle class="motif-ring motif-ring-1" cx="260" cy="130" r="58"></circle>
+        <line class="motif-spoke" x1="260" y1="130" x2="339.7" y2="84"></line>
+        <line class="motif-spoke" x1="260" y1="130" x2="189.5" y2="189.1"></line>
+        <line class="motif-spoke" x1="260" y1="130" x2="376.5" y2="172.4"></line>
+        <polyline class="motif-beat-base" pathLength="100" points="16,130 168,130 190,130 206,108 222,152 244,66 264,164 282,118 296,130 504,130"></polyline>
+        <polyline class="motif-beat" pathLength="100" points="16,130 168,130 190,130 206,108 222,152 244,66 264,164 282,118 296,130 504,130"></polyline>
+        <circle class="motif-node motif-node-1" cx="339.7" cy="84" r="4"></circle>
+        <circle class="motif-node motif-node-2" cx="189.5" cy="189.1" r="3.5"></circle>
+        <circle class="motif-node motif-node-3" cx="376.5" cy="172.4" r="4"></circle>
+        <circle class="motif-node motif-node-4" cx="217.6" cy="13.5" r="3"></circle>
+        <circle class="motif-node motif-node-5" cx="140.2" cy="162.1" r="3.5"></circle>
+        <circle class="motif-node motif-node-6" cx="209.8" cy="101" r="3"></circle>
+        <circle class="motif-canary-ring" cx="260" cy="130" r="9"></circle>
+        <circle class="motif-canary" cx="260" cy="130" r="5"></circle>
+        <circle class="motif-peak" cx="244" cy="66" r="4"></circle>
+      </svg>
+      <p class="auth-headline">The canary for your Keycloak realms.</p>
+      <p class="auth-tagline">Canarealm watches your realm settings and your tokens, and tells you when a change breaks them.</p>
+    </div>
+    <p class="auth-strip" aria-hidden="true">Snapshots · Changes · Problems · Token canary · Alerts</p>
+  </div>
+</aside>
+
+<button th:fragment="themetoggle" type="button" class="icon-btn icon-btn-filled js-only auth-theme" data-theme-toggle aria-pressed="false" aria-label="Dark theme" title="Dark theme"><i class="pi pi-sun theme-icon-light" aria-hidden="true"></i><i class="pi pi-moon theme-icon-dark" aria-hidden="true"></i></button>
+
+<footer th:fragment="pagefooter" class="site-footer">
+  <p>Canarealm <span th:text="${page.version()}">0.1.0-SNAPSHOT</span><th:block th:if="${!#strings.isEmpty(page.commit())}"> · commit <code th:text="${page.commit()}">1a2b3c4</code></th:block> · Times are in UTC · <a th:href="@{/licenses}">Third-party licenses</a></p>
+</footer>
+
+<strong th:fragment="severity(value)" class="badge" th:classappend="${'badge-' + value}" th:text="${#strings.toUpperCase(value)}">DANGER</strong>
+
+<span th:fragment="problemstate(problem)" class="state">
+  <th:block th:if="${problem.open()}"><span class="badge badge-outline">OPEN</span> <span class="meta" th:text="'since ' + ${fmt.shortClock(problem.openedAt())} + ' UTC'">since 06:32 UTC</span></th:block>
+  <th:block th:if="${problem.resolution() == 'fixed'}"><strong class="badge badge-ok">FIXED</strong> <time class="meta" th:datetime="${fmt.iso(problem.resolvedAt())}" th:text="${fmt.time(problem.resolvedAt())}"></time></th:block>
+  <th:block th:if="${problem.resolution() == 'replaced'}"><span class="badge badge-replaced">REPLACED</span> <time class="meta" th:datetime="${fmt.iso(problem.resolvedAt())}" th:text="${fmt.time(problem.resolvedAt())}"></time></th:block>
+  <th:block th:if="${problem.resolution() == 'accepted'}"><strong class="badge badge-neutral">ACCEPTED</strong> <time class="meta" th:datetime="${fmt.iso(problem.resolvedAt())}" th:text="${fmt.time(problem.resolvedAt())}"></time></th:block>
+</span>
+
+<time th:fragment="when(at)" th:datetime="${fmt.iso(at)}" th:text="${fmt.time(at)}">2026-12-21 06:32:50 UTC</time>
+
+<p th:fragment="flash" class="message" role="status" th:if="${message != null}" th:text="${message}">Done.</p>
+
+<nav th:fragment="pager(pager, label)" aria-label="Pages" class="pager" th:if="${pager.total() > pager.size()}">
+  <a th:if="${pager.newer()}" th:href="${pager.link(pager.page() - 1)}" rel="prev"><i class="pi pi-angle-left" aria-hidden="true"></i>Newer</a>
+  <span class="pager-report" th:text="${label} + ' ' + ${pager.from()} + '–' + ${pager.to()} + ' of ' + ${pager.total()}">Changes 1–25 of 112</span>
+  <a th:if="${pager.older()}" th:href="${pager.link(pager.page() + 1)}" rel="next">Older<i class="pi pi-angle-right" aria-hidden="true"></i></a>
+</nav>
+
+<div th:fragment="item(item, currentProblem)" class="change-item">
+  <p class="sentence"><span class="badge badge-neutral" th:text="${#strings.capitalize(item.operation())}">Added</span> <span th:text="${item.sentence()}">Role SALES_MANAGER was added</span></p>
+  <th:block th:each="event : ${item.events()}">
+    <p class="who" th:text="${event.who()}">Who: added at …</p>
+    <p class="event">Admin event: <code th:text="${event.event()}">CREATE REALM_SCOPE_MAPPING</code></p>
+  </th:block>
+  <p class="who" th:if="${item.events().isEmpty() and item.unknownWho() != null}" th:text="${item.unknownWho()}">Who: unknown</p>
+  <p class="meta" th:each="linked : ${item.problems()}" th:unless="${currentProblem != null and linked.id() == currentProblem}">Opened <a th:href="@{/problems/{id}(id=${linked.id()})}" th:text="'problem ' + ${linked.id()}">problem 1</a> <strong th:replace="~{fragments/page :: severity(${linked.severity()})}"></strong></p>
+</div>
+</body>
+</html>

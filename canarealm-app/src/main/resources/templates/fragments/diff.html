@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="split(diff, change)">
+  <div class="table-scroll diff-box diff-split-view" role="region" th:attr="aria-label='Before and after, snapshot ' + ${change.previous().id()} + ' and snapshot ' + ${change.current().id()}" tabindex="0">
+    <table class="diff diff-split">
+      <caption class="visually-hidden" th:text="'Changed lines between snapshot ' + ${change.previous().id()} + ' and snapshot ' + ${change.current().id()}">Changed lines</caption>
+      <colgroup><col class="ln-col"><col><col class="ln-col"><col></colgroup>
+      <thead>
+        <tr><th scope="col" colspan="2" th:text="'Before: snapshot ' + ${change.previous().id()}">Before</th><th scope="col" colspan="2" th:text="'After: snapshot ' + ${change.current().id()}">After</th></tr>
+      </thead>
+      <tbody th:each="hunk : ${diff.hunks()}">
+        <tr class="hunk"><th scope="rowgroup" colspan="4" th:text="${hunk.heading().isEmpty() ? 'Top level' : hunk.heading()}">clientScopes › roles › scopeMappings</th></tr>
+        <tr th:each="row : ${hunk.rows()}">
+          <td class="ln" th:text="${row.left().number()}">1</td>
+          <td th:class="${row.left().kind().name() == 'REMOVED' ? 'del' : (row.left().kind().name() == 'EMPTY' ? 'empty' : 'ctx')}"><th:block th:if="${row.left().kind().name() == 'REMOVED'}"><span class="mark" aria-hidden="true">−</span><span class="visually-hidden">Removed: </span></th:block><code th:text="${row.left().text()}"></code></td>
+          <td class="ln" th:text="${row.right().number()}">1</td>
+          <td th:class="${row.right().kind().name() == 'ADDED' ? 'add' : (row.right().kind().name() == 'EMPTY' ? 'empty' : 'ctx')}"><th:block th:if="${row.right().kind().name() == 'ADDED'}"><span class="mark" aria-hidden="true">+</span><span class="visually-hidden">Added: </span></th:block><code th:text="${row.right().text()}"></code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</th:block>
+<th:block th:fragment="unified(diff, change, extra)">
+  <div class="table-scroll diff-box" th:classappend="${extra}" role="region" th:attr="aria-label='Changed lines, snapshot ' + ${change.previous().id()} + ' to snapshot ' + ${change.current().id()}" tabindex="0">
+    <table class="diff diff-unified">
+      <caption class="visually-hidden" th:text="'Changed lines between snapshot ' + ${change.previous().id()} + ' and snapshot ' + ${change.current().id()} + ', one column'">Changed lines</caption>
+      <colgroup><col class="ln-col"><col class="ln-col"><col></colgroup>
+      <thead>
+        <tr><th scope="col"><span aria-hidden="true">Before</span><span class="visually-hidden" th:text="'Line in snapshot ' + ${change.previous().id()}">Line before</span></th><th scope="col"><span aria-hidden="true">After</span><span class="visually-hidden" th:text="'Line in snapshot ' + ${change.current().id()}">Line after</span></th><th scope="col">Content</th></tr>
+      </thead>
+      <tbody th:each="hunk : ${diff.hunks()}">
+        <tr class="hunk"><th scope="rowgroup" colspan="3" th:text="${hunk.heading().isEmpty() ? 'Top level' : hunk.heading()}">clientScopes › roles</th></tr>
+        <tr th:each="line : ${hunk.lines()}">
+          <td class="ln" th:text="${line.oldNumber()}">1</td>
+          <td class="ln" th:text="${line.newNumber()}">1</td>
+          <td th:class="${line.kind().name() == 'REMOVED' ? 'del' : (line.kind().name() == 'ADDED' ? 'add' : 'ctx')}"><th:block th:if="${line.kind().name() == 'REMOVED'}"><span class="mark" aria-hidden="true">−</span><span class="visually-hidden">Removed: </span></th:block><th:block th:if="${line.kind().name() == 'ADDED'}"><span class="mark" aria-hidden="true">+</span><span class="visually-hidden">Added: </span></th:block><code th:text="${line.text()}"></code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</th:block>
+</body>
+</html>

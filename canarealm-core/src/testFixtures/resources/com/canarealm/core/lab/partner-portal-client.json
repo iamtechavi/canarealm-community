@@ -1,0 +1,70 @@
+{
+ "alwaysDisplayInConsole": false,
+ "attributes": {
+  "backchannel.logout.revoke.offline.tokens": "false",
+  "backchannel.logout.session.required": "true",
+  "realm_client": "false"
+ },
+ "authenticationFlowBindingOverrides": {},
+ "bearerOnly": false,
+ "clientAuthenticatorType": "client-secret",
+ "clientId": "partner-portal",
+ "consentRequired": false,
+ "defaultClientScopes": [
+  "acr",
+  "basic",
+  "email",
+  "profile",
+  "roles",
+  "service_account",
+  "web-origins"
+ ],
+ "directAccessGrantsEnabled": false,
+ "enabled": true,
+ "frontchannelLogout": false,
+ "fullScopeAllowed": true,
+ "implicitFlowEnabled": false,
+ "name": "Partner portal",
+ "nodeReRegistrationTimeout": -1,
+ "notBefore": 0,
+ "optionalClientScopes": [
+  "address",
+  "microprofile-jwt",
+  "offline_access",
+  "organization",
+  "phone"
+ ],
+ "protocol": "openid-connect",
+ "protocolMappers": {
+  "tenant": {
+   "config": {
+    "access.token.claim": "true",
+    "claim.name": "tenant",
+    "claim.value": "acme-probe-value",
+    "id.token.claim": "true",
+    "jsonType.label": "String",
+    "userinfo.token.claim": "true"
+   },
+   "consentRequired": false,
+   "name": "tenant",
+   "protocol": "openid-connect",
+   "protocolMapper": "oidc-hardcoded-claim-mapper"
+  }
+ },
+ "publicClient": false,
+ "redirectUris": [
+  "https://partner.example.com/*"
+ ],
+ "roles": {},
+ "scopeMappings": {
+  "client": {},
+  "realm": []
+ },
+ "secret": "**********",
+ "serviceAccountsEnabled": true,
+ "standardFlowEnabled": true,
+ "surrogateAuthRequired": false,
+ "webOrigins": [
+  "https://partner.example.com"
+ ]
+}

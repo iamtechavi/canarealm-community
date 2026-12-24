@@ -1,0 +1,229 @@
+{
+  "realm": "shop",
+  "displayName": "Shop (Canarealm lab - LAB ONLY)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": false,
+  "eventsEnabled": true,
+  "eventsExpiration": 604800,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "keycloak@shop.local",
+    "fromDisplayName": "Shop lab Keycloak",
+    "auth": "false",
+    "ssl": "false",
+    "starttls": "false"
+  },
+  "roles": {
+    "realm": [
+      {
+        "name": "customer",
+        "description": "Shop customer."
+      },
+      {
+        "name": "support",
+        "description": "Customer-support agent."
+      },
+      {
+        "name": "shop-admin",
+        "description": "Shop back-office administrator (application role, not a Keycloak admin)."
+      },
+      {
+        "name": "canarealm-canary-role",
+        "description": "Held only by the canarealm-canary service account; Canarealm expects it in realm_access.roles."
+      }
+    ],
+    "client": {
+      "shop-api": [
+        {
+          "name": "orders:read",
+          "description": "Read orders.",
+          "clientRole": true
+        },
+        {
+          "name": "orders:write",
+          "description": "Create and change orders.",
+          "clientRole": true
+        }
+      ]
+    }
+  },
+  "groups": [
+    {
+      "name": "support-team",
+      "path": "/support-team",
+      "realmRoles": ["support"],
+      "clientRoles": {
+        "shop-api": ["orders:read"]
+      },
+      "subGroups": []
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "shop-web",
+      "name": "Shop web front-end",
+      "description": "Public browser client. directAccessGrantsEnabled is LAB ONLY (lets the lab scripts log users in with a password).",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:3000/*"],
+      "webOrigins": ["http://localhost:3000"],
+      "rootUrl": "http://localhost:3000",
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*"
+      }
+    },
+    {
+      "clientId": "shop-api",
+      "name": "Shop API (resource server)",
+      "description": "Confidential resource-server style client. It owns the orders:* client roles, so user tokens carry resource_access.shop-api.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "shop-api-lab-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "canarealm-reader",
+      "name": "Canarealm reader",
+      "description": "Canarealm's read-only admin-API account (service account only). Least-privilege realm-management roles, also in its dedicated scope (full scope off). Needs the kc-admin-api scope (Keycloak 26.8.2+). See docs/reader-permissions.md.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "canarealm-reader-lab-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["basic", "roles", "service_account", "kc-admin-api"],
+      "optionalClientScopes": [],
+      "attributes": {
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false"
+      }
+    },
+    {
+      "clientId": "canarealm-canary",
+      "name": "Canarealm token canary",
+      "description": "Canarealm's test login (client_credentials). Its token must normally contain realm_access with canarealm-canary-role.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "canarealm-canary-lab-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false"
+      }
+    }
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "canarealm-reader",
+        "roles": ["view-realm", "view-clients", "view-events", "view-identity-providers"]
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "email": "alice@shop.local",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Customer",
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "alice-lab-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["default-roles-shop", "customer"],
+      "clientRoles": {
+        "shop-api": ["orders:read"]
+      }
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "email": "bob@shop.local",
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Admin",
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "bob-lab-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["default-roles-shop", "customer", "shop-admin"],
+      "clientRoles": {
+        "shop-api": ["orders:read", "orders:write"]
+      }
+    },
+    {
+      "username": "carol",
+      "enabled": true,
+      "email": "carol@shop.local",
+      "emailVerified": true,
+      "firstName": "Carol",
+      "lastName": "Support",
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "carol-lab-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["default-roles-shop", "support"],
+      "groups": ["/support-team"]
+    },
+    {
+      "username": "service-account-canarealm-reader",
+      "enabled": true,
+      "serviceAccountClientId": "canarealm-reader",
+      "realmRoles": [],
+      "clientRoles": {
+        "realm-management": ["view-realm", "view-clients", "view-events", "view-identity-providers"]
+      }
+    },
+    {
+      "username": "service-account-canarealm-canary",
+      "enabled": true,
+      "serviceAccountClientId": "canarealm-canary",
+      "realmRoles": ["canarealm-canary-role"],
+      "clientRoles": {
+        "shop-api": ["orders:read"]
+      }
+    }
+  ]
+}

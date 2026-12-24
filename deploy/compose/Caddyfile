@@ -1,0 +1,3 @@
+{$CANAREALM_DOMAIN} {
+    reverse_proxy canarealm:8190
+}

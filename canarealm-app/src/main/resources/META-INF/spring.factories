@@ -1,0 +1,6 @@
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+com.canarealm.app.config.InvalidKeycloakConfigurationFailureAnalyzer,\
+com.canarealm.app.alert.InvalidAlertConfigurationFailureAnalyzer,\
+com.canarealm.app.web.security.InvalidUiConfigurationFailureAnalyzer
+org.springframework.boot.EnvironmentPostProcessor=\
+com.canarealm.app.storage.DataDirectoryEnvironmentPostProcessor

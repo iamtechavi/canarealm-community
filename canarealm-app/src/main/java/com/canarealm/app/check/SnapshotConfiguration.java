@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Techavi
+package com.canarealm.app.check;
+
+import com.canarealm.app.alert.AlertChannels;
+import com.canarealm.core.analysis.AnalysisStore;
+import com.canarealm.core.analysis.ChangeAnalyzer;
+import com.canarealm.core.config.KeycloakTarget;
+import com.canarealm.core.events.AdminEventReader;
+import com.canarealm.core.keycloak.KeycloakAdminApi;
+import com.canarealm.core.rules.FreeRules;
+import com.canarealm.core.rules.Rule;
+import com.canarealm.core.snapshot.RealmCollector;
+import com.canarealm.core.snapshot.RealmNormalizer;
+import com.canarealm.core.snapshot.SecretMasker;
+import com.canarealm.core.snapshot.SnapshotRecorder;
+import com.canarealm.core.snapshot.SnapshotStore;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration(proxyBeanMethods = false)
+public class SnapshotConfiguration {
+
+    private static final Logger log = LoggerFactory.getLogger(SnapshotConfiguration.class);
+
+    @Bean
+    Clock clock() {
+        return Clock.systemUTC();
+    }
+
+    @Bean
+    RealmCollector realmCollector(KeycloakAdminApi api) {
+        return new RealmCollector(api);
+    }
+
+    @Bean
+    RealmNormalizer realmNormalizer(KeycloakTarget target) {
+        return new RealmNormalizer(new SecretMasker(
+                List.of(target.reader().clientSecret(), target.canary().clientSecret())));
+    }
+
+    @Bean
+    RiskRules riskRules(ObjectProvider<ExtraRules> extra) {
+        List<Rule> rules = new ArrayList<>(FreeRules.all());
+        List<String> notes = new ArrayList<>();
+        extra.orderedStream().forEach(more -> {
+            rules.addAll(more.rules());
+            if (!more.note().isBlank()) {
+                notes.add(more.note());
+            }
+        });
+        RiskRules risk = new RiskRules(rules);
+        log.info("Risk rules on: {}{}", String.join(", ", risk.ids()), notes.isEmpty() ? ""
+                : " (" + String.join("; ", notes) + ")");
+        return risk;
+    }
+
+    @Bean
+    ChangeAnalyzer changeAnalyzer(KeycloakTarget target, KeycloakAdminApi api, AnalysisStore store,
+            AlertChannels channels, ProblemProperties problems, RiskRules rules, Clock clock) {
+        return new ChangeAnalyzer(target, new AdminEventReader(api), store, rules.rules(), channels.names(), clock,
+                Set.copyOf(problems.accepted()));
+    }
+
+    @Bean
+    SnapshotRecorder snapshotRecorder(KeycloakTarget target, RealmCollector collector, RealmNormalizer normalizer,
+            SnapshotStore store, ChangeAnalyzer analyzer, Clock clock) {
+        return new SnapshotRecorder(target, collector, normalizer, store, clock, analyzer);
+    }
+
+    @Bean
+    CheckRunner checkRunner(SnapshotRecorder recorder, KeycloakTarget target, ObjectProvider<AfterCheck> afterChecks) {
+        return new CheckRunner(recorder, target, () -> afterChecks.orderedStream().toList());
+    }
+}

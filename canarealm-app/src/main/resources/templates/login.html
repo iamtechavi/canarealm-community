@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body class="auth-page">
+<a class="skip-link" href="#main">Skip to main content</a>
+<div class="auth">
+  <aside th:replace="~{fragments/page :: authhero}"></aside>
+  <main id="main" class="auth-panel" tabindex="-1">
+    <button th:replace="~{fragments/page :: themetoggle}"></button>
+    <div class="auth-card">
+      <p th:replace="~{fragments/page :: brand}"></p>
+      <h1>Sign in to Canarealm</h1>
+      <p class="auth-hint">Watch the realm, see what changed, and accept or fix problems.</p>
+      <p th:if="${message != null}" class="message" th:classappend="${'message-' + message.style()}" th:attr="role=${message.error()} ? 'alert' : 'status'" th:text="${message.text()}">The username or password is wrong.</p>
+      <section class="auth-method" th:if="${!signInMethods.isEmpty()}" aria-labelledby="sso-h">
+        <h2 id="sso-h" class="auth-method-title">With your Keycloak account</h2>
+        <p class="auth-sso" th:each="method : ${signInMethods}"><a th:href="@{${method.startPath()}}" role="button" th:text="${method.label()}">Sign in with Keycloak</a></p>
+      </section>
+      <section class="auth-method" aria-labelledby="pw-h" th:classappend="${!signInMethods.isEmpty()} ? 'auth-method-second'">
+        <h2 id="pw-h" class="auth-method-title">With the administrator password</h2>
+        <p id="pw-hint" class="hint" th:if="${!signInMethods.isEmpty()}">Use this when Keycloak sign-in does not work, for example while tokens are missing their roles.</p>
+        <p id="pw-generated" class="banner banner-info note" th:if="${generatedPassword}">No administrator password is configured. A password for this run was written once to the Canarealm log at startup.</p>
+        <form method="post" class="auth-form" th:action="@{/login}">
+          <div class="field">
+            <label for="username">Username</label>
+            <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+          </div>
+          <button type="submit" class="btn-lg" th:classappend="${!signInMethods.isEmpty()} ? 'secondary'"><i class="pi pi-key" aria-hidden="true"></i>Sign in</button>
+        </form>
+      </section>
+      <p class="auth-foot">Canarealm · Keycloak change monitor</p>
+    </div>
+  </main>
+</div>
+</body>
+</html>

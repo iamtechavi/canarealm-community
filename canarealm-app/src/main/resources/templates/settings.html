@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('settings')}"></th:block>
+<main id="main" class="main" tabindex="-1">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h1>Settings</h1>
+      <p class="page-sub">What this Canarealm uses right now. Settings come from environment variables and configuration files; they cannot be changed here. Secrets are never shown.</p>
+    </div>
+  </div>
+  <div class="card filters sticky-filters">
+    <p class="filter-label" aria-hidden="true">Jump to</p>
+    <nav aria-label="Sections" class="tabs">
+      <ul><li th:each="section : ${sections}"><a th:href="'#' + ${section.id()}" th:text="${section.title()}">Keycloak</a></li></ul>
+    </nav>
+  </div>
+  <section class="card table-card" th:each="section : ${sections}" th:id="${section.id()}" th:attr="aria-labelledby=${section.id()} + '-h'">
+    <div class="card-head"><h2 class="card-title" th:id="${section.id()} + '-h'" th:text="${section.title()}">Keycloak</h2></div>
+    <div class="table-scroll" role="region" th:attr="aria-label=${section.title()} + ' settings'" tabindex="0">
+      <table class="settings-table">
+        <caption class="visually-hidden" th:text="${section.title()} + ' settings'">Keycloak settings</caption>
+        <thead><tr><th scope="col">Setting</th><th scope="col">Value</th><th scope="col">Property</th></tr></thead>
+        <tbody>
+          <tr th:each="row : ${section.rows()}">
+            <th scope="row" th:text="${row.setting()}">Server URL</th>
+            <td>
+              <span th:if="${row.badge() != null}" class="badge" th:classappend="${'badge-' + row.badge()}" th:text="${row.value()}">On</span>
+              <span th:if="${row.badge() == null}" class="value" th:text="${row.value()}">http://localhost:8180</span>
+              <a th:if="${section.id() == 'canary' and row.setting() == 'Expectations'}" th:href="@{/canary}">Token canary page</a>
+            </td>
+            <td class="property"><code th:if="${!row.property().isEmpty()}" th:text="${row.property()}">canarealm.keycloak.url</code><th:block th:if="${!row.variable().isEmpty()}"><br><code class="col-optional variable" th:text="${row.variable()}">CANAREALM_KEYCLOAK_URL</code></th:block></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

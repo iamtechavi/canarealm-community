@@ -1,0 +1,13 @@
+* text=auto
+
+*.sh    text eol=lf
+gradlew text eol=lf
+*.bat   text eol=crlf
+
+*.jar   binary
+*.png   binary
+*.jpg   binary
+*.woff  binary
+*.woff2 binary
+
+canarealm-app/src/main/resources/static/assets/vendor/** linguist-vendored -diff

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('problems')}"></th:block>
+<main id="main" class="main" tabindex="-1">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Monitoring</p>
+      <h1>Problems</h1>
+      <p class="page-sub">A problem opens when a change matches a risk rule or the token canary fails.</p>
+    </div>
+  </div>
+  <div class="card filters">
+    <p class="filter-label" aria-hidden="true">State</p>
+    <nav aria-label="Filter problems" class="tabs">
+      <ul>
+        <li th:each="f : ${filters}"><a th:href="@{/problems(state=${f.key()})}" th:attr="aria-current=${f.current()} ? 'page' : null" th:text="${f.label()} + ' (' + ${f.count()} + ')'">Open (2)</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="card" th:if="${problems.total() == 0}">
+    <div class="empty-state">
+      <i class="pi" th:classappend="${filter == 'open'} ? 'pi-check-circle' : 'pi-inbox'" aria-hidden="true"></i>
+      <p th:if="${filter == 'open'}">No open problems. Canarealm opens a problem when a change matches a risk rule or the token canary fails.</p>
+      <p th:if="${filter == 'resolved'}">No fixed or replaced problems yet.</p>
+      <p th:if="${filter == 'accepted'}">No accepted problems.</p>
+      <p th:if="${filter == 'all'}">No problems yet.</p>
+    </div>
+  </div>
+  <section class="card table-card" aria-label="Problem list" th:if="${problems.total() > 0}">
+    <div class="table-scroll" role="region" aria-label="Problems" tabindex="0">
+      <table>
+        <caption class="visually-hidden" th:text="${filter == 'open' ? 'Open problems, DANGER first, newest first' : (filter == 'resolved' ? 'Fixed or replaced problems, most recently closed first' : (filter == 'accepted' ? 'Accepted problems, most recently accepted first' : 'All problems: open first, then most recently closed'))}">Open problems</caption>
+        <thead>
+          <tr><th scope="col">Problem</th><th scope="col">Severity</th><th scope="col">Title</th><th scope="col" class="col-optional">Source</th><th scope="col">Opened</th><th scope="col">State</th></tr>
+        </thead>
+        <tbody>
+          <tr th:each="problem : ${problems.problems()}" th:classappend="${problem.open()} ? ${'sev-' + problem.severity()}">
+            <th scope="row" class="nowrap"><a th:href="@{/problems/{id}(id=${problem.id()})}" th:text="'Problem ' + ${problem.id()}">Problem 1</a></th>
+            <td><strong th:replace="~{fragments/page :: severity(${problem.severity()})}"></strong></td>
+            <td class="cell-title"><a th:href="@{/problems/{id}(id=${problem.id()})}" th:text="${fmt.cut(problem.title())}">Role SALES_MANAGER was added</a></td>
+            <td class="col-optional nowrap">
+              <a th:if="${problem.openedChangeId() != null}" th:href="@{/changes/{id}(id=${problem.openedChangeId()})}" th:text="'Change ' + ${problem.openedChangeId()}">Change 1</a>
+              <a th:if="${problem.openedChangeId() == null}" th:href="@{'/canary#run-' + ${problem.openedCanaryRunId()}}" th:text="'Canary run ' + ${problem.openedCanaryRunId()}">Canary run 3</a>
+            </td>
+            <td class="nowrap"><time th:datetime="${fmt.iso(problem.openedAt())}" th:text="${fmt.time(problem.openedAt())}"></time><br><span class="meta" th:text="${fmt.ago(problem.openedAt())}">2 minutes ago</span></td>
+            <td><span th:replace="~{fragments/page :: problemstate(${problem})}"></span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <nav th:replace="~{fragments/page :: pager(${pager}, 'Problems')}"></nav>
+  </section>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

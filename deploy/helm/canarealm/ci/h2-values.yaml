@@ -1,0 +1,5 @@
+keycloak:
+  url: https://sso.example.com
+  realm: my-realm
+secrets:
+  existingSecret: canarealm

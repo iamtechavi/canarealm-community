@@ -1,0 +1,353 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Canarealm Helm chart values",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "keycloak", "secrets"],
+  "properties": {
+    "global": {
+      "type": "object"
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository"],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Image repository without tag or digest"
+        },
+        "tag": {
+          "type": "string",
+          "pattern": "^([A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?$",
+          "description": "Image tag. Empty means the chart's appVersion"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^(sha256:[a-f0-9]{64})?$",
+          "description": "Image digest. When set, it is used instead of the tag"
+        },
+        "pullPolicy": {
+          "enum": ["Always", "IfNotPresent", "Never"]
+        }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "nameOverride": {"type": "string"},
+    "fullnameOverride": {"type": "string"},
+    "keycloak": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "realm"],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^?#\\s]*)?$",
+          "not": {"pattern": "/realms(/|$)"},
+          "description": "Base URL of Keycloak as seen from the pod, for example https://sso.example.com or https://sso.example.com/auth. Not a realm URL"
+        },
+        "realm": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the watched realm"
+        },
+        "checkInterval": {
+          "type": "string",
+          "pattern": "^(P([0-9]+D(T([0-9]+H([0-9]+M)?([0-9]+S)?|[0-9]+M([0-9]+S)?|[0-9]+S))?|T([0-9]+H([0-9]+M)?([0-9]+S)?|[0-9]+M([0-9]+S)?|[0-9]+S))|[0-9]+(ms|s|m|h|d))$",
+          "description": "Time between two checks, ISO-8601 (PT5M) or short (5m). At least 10 seconds"
+        },
+        "readerClientId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Client id of the read-only reader client"
+        },
+        "canaryClientId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Client id of the token canary client (Pro); its secret is the optional key canary-client-secret"
+        }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["existingSecret"],
+      "properties": {
+        "existingSecret": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of a Secret in the release namespace with the keys reader-client-secret and admin-password, and optionally canary-client-secret, mail-password, database-password, oidc-client-secret, telegram-bot-token and slack-webhook-url"
+        }
+      }
+    },
+    "admin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "User name of the administrator account of the web interface"
+        }
+      }
+    },
+    "publicUrl": {
+      "type": "string",
+      "pattern": "^(https?://[^?#@\\s]+)?$",
+      "description": "Address users reach the web interface at, for example https://canarealm.example.com"
+    },
+    "mail": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "from": {"type": "string"},
+        "to": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 3}
+        },
+        "host": {"type": "string"},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "username": {"type": "string"},
+        "starttls": {
+          "type": "boolean",
+          "description": "Use and require STARTTLS, usually on port 587"
+        },
+        "ssl": {
+          "type": "boolean",
+          "description": "Use implicit TLS, usually on port 465"
+        }
+      },
+      "if": {
+        "properties": {"enabled": {"const": true}},
+        "required": ["enabled"]
+      },
+      "then": {
+        "required": ["from", "to", "host"],
+        "properties": {
+          "from": {"minLength": 3},
+          "to": {"minItems": 1},
+          "host": {"minLength": 1}
+        }
+      }
+    },
+    "database": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": ["h2", "postgresql"],
+          "description": "h2 keeps the data in a file on the volume; postgresql uses an external database"
+        },
+        "url": {
+          "type": "string",
+          "description": "JDBC URL for PostgreSQL, for example jdbc:postgresql://postgres:5432/canarealm or with options such as ?sslmode=verify-full. Never put the password in it"
+        },
+        "username": {"type": "string"}
+      },
+      "if": {
+        "properties": {"type": {"const": "postgresql"}},
+        "required": ["type"]
+      },
+      "then": {
+        "required": ["url", "username"],
+        "properties": {
+          "url": {
+            "pattern": "^jdbc:postgresql://[^?#\\s]*[^/?#\\s](\\?[^#\\s]*)?$",
+            "not": {"pattern": "[?&][Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]="}
+          },
+          "username": {"minLength": 1}
+        }
+      }
+    },
+    "forwardedHeaders": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Read X-Forwarded-* headers from a proxy. Always on when the Ingress is enabled"
+        },
+        "trustedProxies": {
+          "type": "string",
+          "description": "Regular expression of the proxy addresses to trust, for example 10\\.0\\.4\\.17"
+        }
+      }
+    },
+    "extraEnv": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "extraEnvFrom": {
+      "type": "array",
+      "items": {"type": "object"}
+    },
+    "persistence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "existingClaim": {"type": "string"},
+        "storageClass": {"type": "string"},
+        "accessModes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"enum": ["ReadWriteOnce", "ReadWriteOncePod", "ReadWriteMany"]}
+        },
+        "size": {
+          "type": "string",
+          "pattern": "^[0-9]+(Mi|Gi|Ti)$"
+        },
+        "annotations": {"type": "object"}
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {"enum": ["ClusterIP", "NodePort", "LoadBalancer"]},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "annotations": {"type": "object"}
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "className": {"type": "string"},
+        "annotations": {"type": "object"},
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$"
+          }
+        },
+        "tls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["secretName", "hosts"],
+            "properties": {
+              "secretName": {"type": "string", "minLength": 1},
+              "hosts": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"type": "string", "minLength": 1}
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {"enabled": {"const": true}},
+        "required": ["enabled"]
+      },
+      "then": {
+        "required": ["hosts"],
+        "properties": {"hosts": {"minItems": 1}}
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Create a NetworkPolicy that lets only ingress.from reach port 8190"
+        },
+        "ingress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "array",
+              "items": {"type": "object", "minProperties": 1},
+              "description": "NetworkPolicy peers that may reach port 8190, for example the namespace and pods of the ingress controller"
+            }
+          }
+        },
+        "egress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Also limit outgoing traffic: DNS plus egress.rules"
+            },
+            "rules": {
+              "type": "array",
+              "items": {"type": "object", "minProperties": 1},
+              "description": "NetworkPolicy egress rules for Keycloak, the SMTP server and PostgreSQL"
+            }
+          },
+          "if": {
+            "properties": {"enabled": {"const": true}},
+            "required": ["enabled"]
+          },
+          "then": {
+            "required": ["rules"],
+            "properties": {"rules": {"minItems": 1}}
+          }
+        }
+      },
+      "if": {
+        "properties": {"enabled": {"const": true}},
+        "required": ["enabled"]
+      },
+      "then": {
+        "required": ["ingress"],
+        "properties": {
+          "ingress": {
+            "required": ["from"],
+            "properties": {"from": {"minItems": 1}}
+          }
+        }
+      }
+    },
+    "serviceAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": {"type": "boolean"},
+        "name": {"type": "string"},
+        "annotations": {"type": "object"}
+      }
+    },
+    "podAnnotations": {"type": "object"},
+    "podLabels": {"type": "object"},
+    "podSecurityContext": {"type": "object"},
+    "securityContext": {"type": "object"},
+    "resources": {"type": "object"},
+    "tmpSizeLimit": {
+      "type": "string",
+      "pattern": "^[0-9]+(Ki|Mi|Gi)$"
+    },
+    "startupProbe": {"type": "object"},
+    "livenessProbe": {"type": "object"},
+    "readinessProbe": {"type": "object"},
+    "terminationGracePeriodSeconds": {"type": "integer", "minimum": 0},
+    "nodeSelector": {"type": "object"},
+    "tolerations": {"type": "array"},
+    "affinity": {"type": "object"}
+  }
+}

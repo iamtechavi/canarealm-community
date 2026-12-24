@@ -1,0 +1,146 @@
+{
+  "properties": [
+    {
+      "name": "canarealm.data-dir",
+      "type": "java.lang.String",
+      "description": "Directory of the default H2 database file (canarealm.mv.db), absolute or relative to the working directory. Ignored when spring.datasource.url points to another database.",
+      "defaultValue": "./data"
+    },
+    {
+      "name": "canarealm.alerts.mail.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Send an e-mail for every opened and every resolved problem. Needs spring.mail.host. When false, problems are still stored but no e-mail is queued.",
+      "defaultValue": false
+    },
+    {
+      "name": "canarealm.alerts.mail.from",
+      "type": "java.lang.String",
+      "description": "Sender address of the alert e-mails. Required when mail alerts are enabled."
+    },
+    {
+      "name": "canarealm.alerts.mail.to",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Recipients of the alert e-mails, as a list or comma-separated. Required when mail alerts are enabled."
+    },
+    {
+      "name": "canarealm.alerts.mail.subject-prefix",
+      "type": "java.lang.String",
+      "description": "Text put in front of every alert subject.",
+      "defaultValue": "[Canarealm]"
+    },
+    {
+      "name": "canarealm.alerts.sender.interval",
+      "type": "java.time.Duration",
+      "description": "How often the outbox of pending alerts is sent.",
+      "defaultValue": "PT30S"
+    },
+    {
+      "name": "canarealm.alerts.sender.initial-delay",
+      "type": "java.time.Duration",
+      "description": "Time from startup to the first outbox run.",
+      "defaultValue": "PT15S"
+    },
+    {
+      "name": "canarealm.alerts.sender.batch-size",
+      "type": "java.lang.Integer",
+      "description": "Most alerts sent in one outbox run.",
+      "defaultValue": 20
+    },
+    {
+      "name": "canarealm.alerts.sender.max-attempts",
+      "type": "java.lang.Integer",
+      "description": "Attempts per alert before it is marked as failed.",
+      "defaultValue": 10
+    },
+    {
+      "name": "canarealm.alerts.sender.first-retry",
+      "type": "java.time.Duration",
+      "description": "Wait after the first failed attempt; it doubles after every further failure.",
+      "defaultValue": "PT30S"
+    },
+    {
+      "name": "canarealm.alerts.sender.max-retry",
+      "type": "java.time.Duration",
+      "description": "Longest wait between two attempts.",
+      "defaultValue": "PT30M"
+    },
+    {
+      "name": "canarealm.public-url",
+      "type": "java.lang.String",
+      "description": "Address under which users reach Canarealm, for example https://canarealm.example.com. Telegram and Slack alerts then get a button that opens the problem page there, and Keycloak sign-in uses it for its redirect address."
+    },
+    {
+      "name": "canarealm.problems.accepted",
+      "type": "java.util.List<java.lang.Long>",
+      "description": "Ids of open problems whose change is intended. At the next check they are closed as accepted, without a fixed e-mail; later changes of the same subject open new problems."
+    },
+    {
+      "name": "canarealm.ui.admin.username",
+      "type": "java.lang.String",
+      "description": "Username of the administrator who signs in to the web interface with a password.",
+      "defaultValue": "admin"
+    },
+    {
+      "name": "canarealm.ui.admin.password",
+      "type": "java.lang.String",
+      "description": "Password of the administrator, written as {bcrypt}<hash> (recommended) or {noop}<password>. When empty, Canarealm makes a random password at every start and writes it once to the log."
+    },
+    {
+      "name": "canarealm.ui.login.max-failures",
+      "type": "java.lang.Integer",
+      "description": "Failed password sign-ins from one address for one username before the password sign-in is locked for a while.",
+      "defaultValue": 5
+    },
+    {
+      "name": "canarealm.ui.login.lockout",
+      "type": "java.time.Duration",
+      "description": "How long the password sign-in is locked after too many failures; it doubles after each further lockout.",
+      "defaultValue": "PT1M"
+    },
+    {
+      "name": "canarealm.ui.login.max-lockout",
+      "type": "java.time.Duration",
+      "description": "Longest lockout of the password sign-in.",
+      "defaultValue": "PT15M"
+    },
+    {
+      "name": "canarealm.ui.session.max-lifetime",
+      "type": "java.time.Duration",
+      "description": "Longest time a sign-in stays valid, even while the dashboard refreshes itself.",
+      "defaultValue": "PT12H"
+    },
+    {
+      "name": "canarealm.ui.oidc.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Sign in through the company's Keycloak (OpenID Connect). A Canarealm Pro feature; the administrator password keeps working.",
+      "defaultValue": false
+    },
+    {
+      "name": "canarealm.ui.oidc.issuer-uri",
+      "type": "java.lang.String",
+      "description": "Issuer of the Keycloak realm users sign in with, for example https://sso.example.com/realms/staff. Canarealm and the browsers must reach Keycloak under this address."
+    },
+    {
+      "name": "canarealm.ui.oidc.client-id",
+      "type": "java.lang.String",
+      "description": "Confidential Keycloak client with the standard flow for the web interface.",
+      "defaultValue": "canarealm-ui"
+    },
+    {
+      "name": "canarealm.ui.oidc.client-secret",
+      "type": "java.lang.String",
+      "description": "Secret of that client. Never logged or shown."
+    },
+    {
+      "name": "canarealm.ui.oidc.required-role",
+      "type": "java.lang.String",
+      "description": "Role a user needs to sign in through Keycloak.",
+      "defaultValue": "canarealm-admin"
+    },
+    {
+      "name": "canarealm.ui.oidc.required-role-client",
+      "type": "java.lang.String",
+      "description": "Client that owns the required role; empty means a realm role."
+    }
+  ]
+}

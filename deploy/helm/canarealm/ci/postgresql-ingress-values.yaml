@@ -1,0 +1,63 @@
+image:
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+keycloak:
+  url: https://sso.example.com/auth
+  realm: my-realm
+  checkInterval: 2m
+secrets:
+  existingSecret: canarealm
+publicUrl: https://canarealm.example.com
+mail:
+  enabled: true
+  from: canarealm@example.com
+  to:
+    - secops@example.com
+    - oncall@example.com
+  host: smtp.example.com
+  username: canarealm
+database:
+  type: postgresql
+  url: jdbc:postgresql://postgres.databases.svc:5432/canarealm?sslmode=verify-full
+  username: canarealm
+forwardedHeaders:
+  trustedProxies: 10\.0\.0\.[0-9]+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 1m
+  hosts:
+    - canarealm.example.com
+  tls:
+    - secretName: canarealm-tls
+      hosts:
+        - canarealm.example.com
+extraEnv:
+  - name: TZ
+    value: UTC
+networkPolicy:
+  enabled: true
+  ingress:
+    from:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: ingress-nginx
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: ingress-nginx
+  egress:
+    enabled: true
+    rules:
+      - to:
+          - ipBlock:
+              cidr: 203.0.113.10/32
+        ports:
+          - port: 443
+            protocol: TCP
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: databases
+        ports:
+          - port: 5432
+            protocol: TCP

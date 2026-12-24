@@ -1,0 +1,36 @@
+name: canarealm
+
+services:
+  canarealm:
+    image: ${CANAREALM_IMAGE:-ghcr.io/iamtechavi/canarealm:0.1.0}
+    container_name: canarealm
+    restart: unless-stopped
+    env_file: canarealm.env
+    ports:
+      - "${CANAREALM_BIND:-127.0.0.1}:${CANAREALM_HOST_PORT:-8190}:8190"
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${CANAREALM_MEMORY:-768m}
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "java", "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-XX:-UsePerfData", "-Xmx16m", "-cp", "/app/classes", "com.canarealm.app.probe.HealthProbe", "/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 90s
+      start_interval: 2s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+volumes:
+  data:

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('changes')}"></th:block>
+<main id="main" class="main" tabindex="-1">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <nav class="eyebrow" aria-label="Breadcrumb"><ol class="breadcrumb"><li>Monitoring</li><li><a th:href="@{/changes}">Changes</a></li><li aria-current="page" th:text="'Change ' + ${change.id()}">Change 1</li></ol></nav>
+      <h1 th:text="'Change ' + ${change.id()}">Change 1</h1>
+      <p class="page-sub">Detected <time th:replace="~{fragments/page :: when(${change.detectedAt()})}"></time> · snapshot <span th:text="${change.previous().id()}">1</span> → snapshot <span th:text="${change.current().id()}">2</span> · <span th:text="${fmt.plural(change.items().size(), 'change item')}">2 change items</span></p>
+    </div>
+  </div>
+  <aside aria-label="Problems of this change" th:if="${!change.opened().isEmpty() or !change.fixed().isEmpty()}" th:class="${change.opened().isEmpty()} ? 'banner banner-ok' : (${change.opened().?[severity() == 'danger'].isEmpty()} ? 'banner banner-warning' : 'banner banner-danger')">
+    <th:block th:unless="${change.opened().isEmpty()}">
+      <p class="banner-title" th:text="'This change opened ' + ${fmt.plural(change.opened().size(), 'problem')} + ':'">This change opened 1 problem:</p>
+      <p th:each="opened : ${change.opened()}"><strong th:replace="~{fragments/page :: severity(${opened.severity()})}"></strong> <a th:href="@{/problems/{id}(id=${opened.id()})}" th:text="${opened.title()}">Role SALES_MANAGER was added</a></p>
+    </th:block>
+    <th:block th:unless="${change.fixed().isEmpty()}">
+      <p class="banner-title" th:text="'This change fixed ' + ${fmt.plural(change.fixed().size(), 'problem')} + ':'">This change fixed 1 problem:</p>
+      <p th:each="fixed : ${change.fixed()}"><a th:href="@{/problems/{id}(id=${fixed.id()})}" th:text="'Problem ' + ${fixed.id()} + ': ' + ${fixed.title()}">Problem 1</a></p>
+    </th:block>
+  </aside>
+  <p class="banner banner-info" th:if="${change.analysisNote() != null}" th:text="${change.analysisNote()}">Who could not be fully checked.</p>
+  <p class="banner banner-warning" th:if="${change.analysisError() != null}" th:text="'This change could not be analysed yet (attempt ' + ${change.analysisAttempts()} + ' of 5): ' + ${change.analysisError()}">Analysis failed.</p>
+  <p class="banner banner-neutral" th:if="${!change.analysed() and change.analysisError() == null}">This change is not analysed yet. Canarealm analyses it at the start of the next check.</p>
+  <section class="card" aria-labelledby="what-h">
+    <div class="card-head"><h2 id="what-h" class="card-title">What changed</h2></div>
+    <p class="meta" th:if="${change.items().isEmpty()}">No change items are stored for this change.</p>
+    <ol class="change-items" th:unless="${change.items().isEmpty()}">
+      <li th:each="item : ${change.items()}"><div th:replace="~{fragments/page :: item(${item}, null)}"></div></li>
+    </ol>
+  </section>
+  <section class="card" aria-labelledby="canary-h" th:unless="${change.canaryRuns().isEmpty()}">
+    <div class="card-head"><h2 id="canary-h" class="card-title">Token canary runs that name this change</h2></div>
+    <ul class="rows">
+      <li th:each="run : ${change.canaryRuns()}">
+        <span class="row-icon" aria-hidden="true"><i class="pi pi-wave-pulse"></i></span>
+        <span class="row-main"><span><a th:href="@{'/canary#run-' + ${run.id()}}" th:text="'Canary run ' + ${run.id()}">Canary run 3</a> <span th:text="'(' + ${#strings.toLowerCase(fmt.canaryOutcome(run.outcome()))} + ', ' + ${fmt.time(run.startedAt())} + ')'">(failed)</span><th:block th:each="opened : ${run.opened()}"> opened <a th:href="@{/problems/{id}(id=${opened.id()})}" th:text="'problem ' + ${opened.id()}">problem 2</a></th:block></span></span>
+        <strong class="badge" th:classappend="${'badge-' + fmt.canaryStyle(run.outcome())}" th:text="${fmt.canaryOutcome(run.outcome())}">Failed</strong>
+      </li>
+    </ul>
+  </section>
+  <section class="card" aria-labelledby="diff-h">
+    <div class="card-head">
+      <h2 id="diff-h" class="card-title">Before and after</h2>
+      <div class="diff-views" th:unless="${change.formatChange()}">
+        <nav class="view-switch" aria-label="Diff view">
+          <a th:href="@{/changes/{id}(id=${change.id()})}" th:attr="aria-current=${view == 'split'} ? 'true' : null"><i class="pi pi-arrows-h" aria-hidden="true"></i>Side by side</a>
+          <a th:href="@{/changes/{id}(id=${change.id()},view='unified')}" th:attr="aria-current=${view == 'unified'} ? 'true' : null"><i class="pi pi-align-justify" aria-hidden="true"></i>Unified</a>
+        </nav>
+        <a class="btn btn-outline btn-sm" th:href="@{/changes/{id}/diff.txt(id=${change.id()})}" download><i class="pi pi-download" aria-hidden="true"></i>Download as a diff file</a>
+      </div>
+    </div>
+    <th:block th:if="${change.formatChange()}">
+      <p>The snapshot format changed, so the two snapshots use different layouts and are not compared line by line.</p>
+    </th:block>
+    <th:block th:unless="${change.formatChange()}">
+      <p class="diff-intro">Before: <strong th:text="'snapshot ' + ${change.previous().id()}">snapshot 1</strong>, taken <time th:replace="~{fragments/page :: when(${change.previous().capturedAt()})}"></time> (hash <code th:text="${fmt.hash(change.previous().hash())}">2f32a6bb0a16</code>). After: <strong th:text="'snapshot ' + ${change.current().id()}">snapshot 2</strong>, taken <time th:replace="~{fragments/page :: when(${change.current().capturedAt()})}"></time> (hash <code th:text="${fmt.hash(change.current().hash())}">5edb3c506fa5</code>). Only the parts that changed are shown, with 3 unchanged lines around each.</p>
+      <p class="note">Secrets are masked as <code>**********</code> in every snapshot. Canarealm never stores their values, so they cannot be shown here.</p>
+      <p class="note" th:if="${rename}">The snapshots are compared line by line, so a rename shows as a removed and an added block. The list above names it as one rename.</p>
+      <p th:if="${diff.empty()}">The two snapshots have the same content line by line.</p>
+      <p class="banner banner-neutral" th:if="${diff.truncated()}"><span th:text="'This diff is long (' + ${diff.changedLines()} + ' changed lines). The first ' + ${diff.shownChangedLines()} + ' are shown.'">This diff is long.</span> <a th:href="@{/changes/{id}/diff.txt(id=${change.id()})}" download>Download the full diff file</a>.</p>
+      <th:block th:if="${!diff.empty() and view == 'split'}">
+        <th:block th:replace="~{fragments/diff :: split(${diff}, ${change})}"></th:block>
+        <th:block th:replace="~{fragments/diff :: unified(${diff}, ${change}, 'diff-narrow-only')}"></th:block>
+      </th:block>
+      <th:block th:if="${!diff.empty() and view == 'unified'}">
+        <th:block th:replace="~{fragments/diff :: unified(${diff}, ${change}, '')}"></th:block>
+      </th:block>
+    </th:block>
+  </section>
+  <details class="card details-card">
+    <summary>Technical details</summary>
+    <dl class="facts">
+      <dt>Change</dt><dd th:text="${change.id()}">1</dd>
+      <dt>Snapshots</dt><dd><span th:text="${change.previous().id()}">1</span> (<code th:text="${fmt.hash(change.previous().hash())}"></code>) → <span th:text="${change.current().id()}">2</span> (<code th:text="${fmt.hash(change.current().hash())}"></code>)</dd>
+      <dt>Admin events</dt><dd th:text="${change.adminEvents() == null ? 'not read yet' : (change.adminEvents() == 'read' ? 'read' : (change.adminEvents() == 'off' ? 'admin events off' : (change.adminEvents() == 'denied' ? 'not readable (the reader lacks view-events)' : (change.adminEvents() == 'failed' ? 'could not be read' : 'not looked up'))))}">read</dd>
+    </dl>
+  </details>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

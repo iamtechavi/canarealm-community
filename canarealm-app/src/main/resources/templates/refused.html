@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body class="auth-page">
+<a class="skip-link" href="#main">Skip to main content</a>
+<div class="auth">
+  <aside th:replace="~{fragments/page :: authhero}"></aside>
+  <main id="main" class="auth-panel" tabindex="-1">
+    <button th:replace="~{fragments/page :: themetoggle}"></button>
+    <div class="auth-card">
+      <p th:replace="~{fragments/page :: brand}"></p>
+      <h1>You do not have access to Canarealm</h1>
+      <p class="banner banner-danger">You signed in to Keycloak as <strong th:text="${refusal.username()}">ops-viewer</strong>, but your account does not have the role <strong th:text="${refusal.role()}">canarealm-admin</strong>, which Canarealm requires.</p>
+      <p class="banner banner-warning note" th:if="${refusal.claimMissing()}">The token Keycloak sent for this sign-in carries no roles at all. If this happens to every user, the realm may have the problem Canarealm watches for: a role scope mapping on a shared client scope such as 'roles' takes the roles out of all tokens. Use the administrator password to see what changed.</p>
+      <p>Ask a Keycloak administrator to give you this role, then sign in again. In an emergency, use the administrator password.</p>
+      <p class="auth-actions"><a th:href="@{/login}" role="button">Back to sign-in</a></p>
+      <p class="auth-foot">Canarealm · Keycloak change monitor</p>
+    </div>
+  </main>
+</div>
+</body>
+</html>

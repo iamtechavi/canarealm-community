@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('dashboard')}"></th:block>
+<main id="main" class="main" tabindex="-1">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Overview</p>
+      <h1>Dashboard</h1>
+      <p class="page-sub">What Canarealm sees in realm <strong th:text="${page.realm()}">shop</strong> right now.</p>
+    </div>
+  </div>
+  <section id="overview" th:fragment="overview" aria-label="Status and summary"
+           th:hx-get="${view.auto()} ? @{/dashboard/cards(v=${view.state()},b=${view.bannerKey()})} : null"
+           th:hx-trigger="${view.auto()} ? 'every 30s' : null"
+           th:hx-swap="${view.auto()} ? 'outerHTML' : null">
+    <div class="banner banner-status" th:classappend="${'banner-' + view.banner().style()}">
+      <p class="banner-title" th:text="${view.banner().title()}">All clear: no open problems.</p>
+      <p th:each="line : ${view.banner().lines()}" th:text="${line}">Last check 40 seconds ago found no change.</p>
+    </div>
+    <div class="kpis">
+      <article class="kpi" th:classappend="${'kpi-' + view.check().style()}" aria-labelledby="kpi-check-h">
+        <div class="kpi-top">
+          <h2 class="kpi-label" id="kpi-check-h">Last check</h2>
+          <span class="kpi-chip" aria-hidden="true"><i class="pi pi-sync"></i></span>
+        </div>
+        <p class="kpi-value kpi-word"><strong class="badge" th:classappend="${'badge-' + view.check().style()}" th:text="${view.check().badge()}">No change</strong></p>
+        <p class="kpi-hint" th:if="${view.lastCheck() != null}"><time class="nowrap" th:datetime="${fmt.iso(view.lastCheck().startedAt())}" th:text="${fmt.time(view.lastCheck().startedAt())}"></time> <span class="nowrap" th:text="'(' + ${fmt.ago(view.lastCheck().startedAt())} + ')'"></span></p>
+        <p class="kpi-hint" th:each="line : ${view.check().lines()}" th:text="${line}">Snapshot 1</p>
+        <p class="kpi-more"><a id="card-check-link" th:href="@{/changes}">Changes</a></p>
+      </article>
+      <article class="kpi" th:classappend="${view.counts().danger() > 0} ? 'kpi-danger' : (${view.counts().warning() > 0} ? 'kpi-warning' : 'kpi-ok')" aria-labelledby="kpi-problems-h">
+        <div class="kpi-top">
+          <h2 class="kpi-label" id="kpi-problems-h">Open problems</h2>
+          <span class="kpi-chip" aria-hidden="true"><i class="pi pi-exclamation-triangle"></i></span>
+        </div>
+        <p class="kpi-value" th:text="${view.counts().total()}">0</p>
+        <p class="kpi-hint kpi-split" th:if="${view.counts().total() > 0}"><strong class="badge badge-danger">DANGER</strong> <span th:text="${view.counts().danger()}">0</span> · <strong class="badge badge-warning">WARNING</strong> <span th:text="${view.counts().warning()}">0</span></p>
+        <p class="kpi-hint" th:if="${view.counts().total() == 0}">None</p>
+        <p class="kpi-more"><a id="card-problems-link" th:href="@{/problems}">Problems</a></p>
+      </article>
+      <article class="kpi" th:classappend="${view.today().count() > 0} ? 'kpi-info' : 'kpi-neutral'" aria-labelledby="kpi-today-h">
+        <div class="kpi-top">
+          <h2 class="kpi-label" id="kpi-today-h">Changes today</h2>
+          <span class="kpi-chip" aria-hidden="true"><i class="pi pi-history"></i></span>
+        </div>
+        <p class="kpi-value" th:text="${view.today().count()}">0</p>
+        <p class="kpi-hint">Since 00:00 UTC<th:block th:if="${view.today().latest() != null}"> · latest at <time th:datetime="${fmt.iso(view.today().latest())}" th:text="${fmt.clock(view.today().latest())}"></time></th:block></p>
+        <p class="kpi-more"><a id="card-changes-link" th:href="@{/changes}">Changes</a></p>
+      </article>
+      <article class="kpi" th:classappend="${'kpi-' + view.canary().style()}" aria-labelledby="kpi-canary-h">
+        <div class="kpi-top">
+          <h2 class="kpi-label" id="kpi-canary-h">Token canary</h2>
+          <span class="kpi-chip" aria-hidden="true"><i class="pi" th:classappend="${view.canary().style() == 'outline'} ? 'pi-lock' : 'pi-wave-pulse'"></i></span>
+        </div>
+        <p class="kpi-value kpi-word"><strong class="badge" th:classappend="${'badge-' + view.canary().style()}" th:text="${view.canary().badge()}">Passed</strong></p>
+        <p class="kpi-hint" th:each="line : ${view.canary().lines()}" th:text="${line}">2 minutes ago, scheduled</p>
+        <p class="kpi-more"><a id="card-canary-link" th:href="@{/canary}">Token canary</a></p>
+      </article>
+      <article class="kpi" th:classappend="${'kpi-' + view.channels().style()}" aria-labelledby="kpi-channels-h">
+        <div class="kpi-top">
+          <h2 class="kpi-label" id="kpi-channels-h">Alert channels</h2>
+          <span class="kpi-chip" aria-hidden="true"><i class="pi" th:classappend="${view.channelList().?[on()].isEmpty()} ? 'pi-bell-slash' : 'pi-bell'"></i></span>
+        </div>
+        <p class="kpi-value kpi-word"><strong class="badge" th:classappend="${'badge-' + view.channels().style()}" th:text="${view.channels().badge()}">On</strong></p>
+        <ul class="kpi-channels">
+          <li th:each="channel : ${view.channelList()}"><span th:text="${channel.name()} + ':'">E-mail:</span> <span class="badge" th:classappend="${'badge-' + channel.style()}" th:text="${channel.state()}">On</span></li>
+        </ul>
+        <p class="kpi-hint" th:each="line : ${view.channels().lines()}" th:text="${line}">Last 24 hours: 0 sent</p>
+        <p class="kpi-more"><a id="card-channels-link" th:href="@{/settings#alerts}">Settings</a></p>
+      </article>
+    </div>
+    <p th:replace="~{dashboard-update :: updated(false)}"></p>
+  </section>
+  <div class="grid-2 grid-even">
+    <section class="card" aria-labelledby="open-h">
+      <div class="card-head">
+        <div>
+          <h2 id="open-h" class="card-title">Open problems</h2>
+          <p class="card-sub">DANGER first, then the newest.</p>
+        </div>
+      </div>
+      <div class="empty-state" th:if="${view.openProblems().isEmpty()}">
+        <i class="pi pi-check-circle" aria-hidden="true"></i>
+        <p>No open problems.</p>
+      </div>
+      <ul class="rows item-list" th:unless="${view.openProblems().isEmpty()}">
+        <li th:each="problem : ${view.openProblems()}" th:classappend="${'sev-' + problem.severity()}">
+          <span class="row-icon" aria-hidden="true"><i class="pi pi-exclamation-triangle"></i></span>
+          <span class="row-main">
+            <a class="row-title" th:href="@{/problems/{id}(id=${problem.id()})}" th:text="${fmt.cut(problem.title())}">Role SALES_MANAGER was added to client scope 'roles'</a>
+            <span class="meta">opened <span th:text="${fmt.ago(problem.openedAt())}">1 minute ago</span> by
+              <a th:if="${problem.openedChangeId() != null}" th:href="@{/changes/{id}(id=${problem.openedChangeId()})}" th:text="'change ' + ${problem.openedChangeId()}">change 1</a><a th:if="${problem.openedChangeId() == null}" th:href="@{'/canary#run-' + ${problem.openedCanaryRunId()}}" th:text="'canary run ' + ${problem.openedCanaryRunId()}">canary run 3</a></span>
+          </span>
+          <strong th:replace="~{fragments/page :: severity(${problem.severity()})}"></strong>
+        </li>
+      </ul>
+      <p class="card-foot">
+        <a class="more-link" th:if="${view.moreOpen() > 0}" th:href="@{/problems}" th:text="'and ' + ${view.moreOpen()} + ' more open ' + (${view.moreOpen() == 1} ? 'problem' : 'problems')">and 4 more open problems</a>
+        <a class="more-link" th:unless="${view.moreOpen() > 0}" th:href="@{/problems}">All problems</a>
+      </p>
+    </section>
+    <section class="card" aria-labelledby="latest-h">
+      <div class="card-head">
+        <div>
+          <h2 id="latest-h" class="card-title">Latest changes</h2>
+          <p class="card-sub">The five newest, from the snapshots.</p>
+        </div>
+      </div>
+      <div class="empty-state" th:if="${view.latest().isEmpty()}">
+        <i class="pi pi-inbox" aria-hidden="true"></i>
+        <p>No changes yet. The first snapshot is the baseline; a change shows here when a later check finds a difference.</p>
+      </div>
+      <ul class="rows item-list" th:unless="${view.latest().isEmpty()}">
+        <li th:each="change : ${view.latest()}">
+          <span class="row-icon" aria-hidden="true"><i class="pi pi-history"></i></span>
+          <span class="row-main">
+            <span class="row-line"><a class="row-title" th:href="@{/changes/{id}(id=${change.id()})}" th:text="'Change ' + ${change.id()}">Change 1</a> <span class="meta"><time th:datetime="${fmt.iso(change.detectedAt())}" th:text="${fmt.clock(change.detectedAt())}">06:32:50 UTC</time> <span th:text="'(' + ${fmt.ago(change.detectedAt())} + ')'">(1 minute ago)</span></span></span>
+            <span class="summary" th:text="${change.firstSentence() == null ? 'Not analysed yet.' : fmt.cut(change.firstSentence()) + (change.itemCount() > 1 ? ' and ' + fmt.plural(change.itemCount() - 1, 'more change') : '') + '.'}">Role SALES_MANAGER was added.</span>
+            <span class="meta" th:each="opened : ${change.opened()}">Opened <a th:href="@{/problems/{id}(id=${opened.id()})}" th:text="'problem ' + ${opened.id()}">problem 1</a> (<span th:text="${#strings.toUpperCase(opened.severity())}">DANGER</span>).</span>
+            <span class="meta" th:each="fixed : ${change.fixed()}">Fixed <a th:href="@{/problems/{id}(id=${fixed.id()})}" th:text="'problem ' + ${fixed.id()}">problem 1</a>.</span>
+          </span>
+        </li>
+      </ul>
+      <p class="card-foot"><a class="more-link" th:href="@{/changes}">All changes</a></p>
+    </section>
+  </div>
+  <details class="card details-card">
+    <summary>How Canarealm works</summary>
+    <dl class="facts">
+      <dt>Check</dt><dd>Canarealm reads the realm settings through the admin API.</dd>
+      <dt>Snapshot</dt><dd>A saved copy of the realm settings, with secrets masked.</dd>
+      <dt>Baseline</dt><dd>The first snapshot. Later snapshots are compared with the one before.</dd>
+      <dt>Change</dt><dd>The differences between two snapshots, as plain sentences.</dd>
+      <dt>Problem</dt><dd>A risky change or a failed token canary. It stays open until the risky state is gone.</dd>
+      <dt>Token canary</dt><dd>A test login that checks that tokens still carry roles, audiences and claims (Canarealm Pro).</dd>
+      <dt>Accepted</dt><dd>Someone said the change is intended. The problem closes without a "fixed" alert.</dd>
+    </dl>
+  </details>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

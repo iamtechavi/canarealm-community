@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{error-head :: errorhead('Not found')}"></head>
+<body class="plain-page">
+<main id="main" class="plain-main" tabindex="-1">
+  <div class="card notice">
+    <p th:replace="~{fragments/page :: brand}"></p>
+    <span class="notice-icon" aria-hidden="true"><i class="pi pi-search"></i></span>
+    <h1>Not found</h1>
+    <p>There is no page at this address in Canarealm.</p>
+    <p><a class="btn" th:href="@{/}"><i class="pi pi-home" aria-hidden="true"></i>Back to the dashboard</a></p>
+  </div>
+</main>
+</body>
+</html>

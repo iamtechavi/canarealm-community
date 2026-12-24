@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: canarealm
+    version: ${build.version:}
+  threads:
+    virtual:
+      enabled: true
+  config:
+    import:
+      - optional:classpath:META-INF/build-info.properties
+      - optional:classpath:git.properties
+      - classpath:actuator.yml
+      - classpath:alerts.yml
+      - optional:classpath:canary.yml
+      - classpath:keycloak.yml
+      - optional:classpath:license.yml
+      - classpath:logging.yml
+      - optional:classpath:rules.yml
+      - classpath:scheduler.yml
+      - classpath:storage.yml
+      - classpath:ui.yml
+
+server:
+  port: 8190

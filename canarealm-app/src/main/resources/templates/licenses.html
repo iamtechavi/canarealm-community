@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('licenses')}"></th:block>
+<main id="main" class="main" tabindex="-1">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h1>Third-party licenses</h1>
+      <p class="page-sub">The web interface ships these files with Canarealm, so it works without an internet connection. Each keeps its own license.</p>
+    </div>
+  </div>
+  <section class="card table-card" aria-labelledby="files-h">
+    <div class="card-head"><h2 id="files-h" class="card-title">Files in the web interface</h2></div>
+    <div class="table-scroll" role="region" aria-label="Third-party files" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Third-party files in the web interface</caption>
+        <thead><tr><th scope="col">Component</th><th scope="col">Version</th><th scope="col">License</th><th scope="col">Used for</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">htmx</th><td class="mono">2.0.11</td><td><a th:href="@{/assets/vendor/htmx-2.0.11/LICENSE.txt}">Zero-Clause BSD (0BSD)</a></td><td>Refreshing the dashboard cards</td></tr>
+          <tr><th scope="row">Geist and Geist Mono</th><td class="mono">1.10.0</td><td><a th:href="@{/assets/vendor/geist-1.10.0/LICENSE.txt}">SIL Open Font License 1.1 (OFL-1.1)</a></td><td>The fonts</td></tr>
+          <tr><th scope="row">PrimeIcons</th><td class="mono">7.0.0</td><td><a th:href="@{/assets/vendor/primeicons-7.0.0/LICENSE.txt}">MIT</a></td><td>The icons</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <p class="meta">The side-by-side comparison of snapshots is computed on the server with java-diff-utils (Apache License 2.0). The libraries of the application keep their own licenses.</p>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

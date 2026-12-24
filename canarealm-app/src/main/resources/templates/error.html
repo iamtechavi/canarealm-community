@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{error-head :: errorhead('Something went wrong')}"></head>
+<body class="plain-page">
+<main id="main" class="plain-main" tabindex="-1">
+  <div class="card notice">
+    <p th:replace="~{fragments/page :: brand}"></p>
+    <span class="notice-icon" aria-hidden="true"><i class="pi pi-exclamation-circle"></i></span>
+    <h1>Something went wrong</h1>
+    <p>The error was written to the Canarealm log. Try again in a moment.</p>
+    <p><a class="btn" th:href="@{/}"><i class="pi pi-home" aria-hidden="true"></i>Back to the dashboard</a></p>
+  </div>
+</main>
+</body>
+</html>

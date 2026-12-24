@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="update">
+  <title th:text="${view.title()} + ' · Canarealm · realm ' + ${page.realm()}">Dashboard · Canarealm</title>
+  <span th:replace="~{fragments/page :: navcount(${view.counts().total()}, ${view.counts().danger()}, true)}"></span>
+  <section th:replace="~{dashboard :: overview}"></section>
+  <div id="status-live" hx-swap-oob="innerHTML" th:if="${announce}" th:text="${view.banner().title()}">All clear: no open problems.</div>
+</th:block>
+<th:block th:fragment="unchanged">
+  <p th:replace="~{dashboard-update :: updated(true)}"></p>
+</th:block>
+<p th:fragment="updated(oob)" id="updated" class="updated" th:attr="hx-swap-oob=${oob} ? 'true' : null">Updated <time th:datetime="${fmt.iso(view.updatedAt())}" th:text="${fmt.clock(view.updatedAt())}">06:33:10 UTC</time>.
+  <th:block th:if="${view.auto()}">Updates every 30 seconds. <a id="auto-toggle" th:href="@{/(auto='off')}">Stop automatic updates</a></th:block>
+  <th:block th:unless="${view.auto()}">Automatic updates are off. <a id="auto-toggle" th:href="@{/}">Turn automatic updates on</a></th:block>
+</p>
+</body>
+</html>

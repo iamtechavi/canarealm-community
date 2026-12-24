@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('problems')}"></th:block>
+<main id="main" class="main" tabindex="-1" th:with="problem=${detail.problem()}">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <nav class="eyebrow" aria-label="Breadcrumb"><ol class="breadcrumb"><li>Monitoring</li><li><a th:href="@{/problems}">Problems</a></li><li aria-current="page" th:text="'Problem ' + ${problem.id()}">Problem 1</li></ol></nav>
+      <p class="badges"><strong th:replace="~{fragments/page :: severity(${problem.severity()})}"></strong> <span th:replace="~{fragments/page :: problemstate(${problem})}"></span></p>
+      <h1 th:text="${problem.title()}">Role SALES_MANAGER was added to client scope 'roles'</h1>
+    </div>
+  </div>
+  <p th:replace="~{fragments/page :: flash}"></p>
+
+  <div class="banner banner-neutral" th:if="${ruleOff}">
+    <p><strong>Not checked any more.</strong> This problem comes from the rule <code th:text="${problem.ruleId()}">wildcard-redirect-uri</code>, which does not run in this Canarealm: <span th:text="${ruleOffReason}">the Pro risk rules need a Canarealm Pro license</span>. Canarealm no longer checks whether it is fixed. Accept it once you have checked the realm.</p>
+  </div>
+  <div class="banner banner-ok" th:if="${problem.resolution() == 'fixed'}">
+    <p><strong>Fixed</strong> at <time th:replace="~{fragments/page :: when(${problem.resolvedAt()})}"></time> by
+      <a th:if="${problem.resolvedChangeId() != null}" th:href="@{/changes/{id}(id=${problem.resolvedChangeId()})}" th:text="'change ' + ${problem.resolvedChangeId()}">change 2</a><a th:if="${problem.resolvedChangeId() == null}" th:href="@{'/canary#run-' + ${problem.resolvedCanaryRunId()}}" th:text="'canary run ' + ${problem.resolvedCanaryRunId()}">canary run 8</a>.
+      <span th:if="${problem.resolvedReason() != null}" th:text="'Closed because ' + ${problem.resolvedReason()} + '.'">Closed because …</span></p>
+  </div>
+  <div class="banner banner-neutral" th:if="${problem.resolution() == 'accepted'}">
+    <p th:if="${problem.acceptedBy() == 'canarealm.problems.accepted'}"><strong>Accepted</strong> at <time th:replace="~{fragments/page :: when(${problem.resolvedAt()})}"></time> through the setting <code>canarealm.problems.accepted</code>.</p>
+    <p th:if="${problem.acceptedBy() != 'canarealm.problems.accepted'}"><strong>Accepted</strong> at <time th:replace="~{fragments/page :: when(${problem.resolvedAt()})}"></time> by <strong th:text="${problem.acceptedBy()}">ops-admin (Keycloak sign-in)</strong><th:block th:if="${problem.acceptedReason() != null}">: "<span th:text="${problem.acceptedReason()}">Intended</span>"</th:block></p>
+  </div>
+  <div class="banner banner-neutral" th:if="${problem.resolution() == 'replaced'}">
+    <p><strong>Replaced</strong> at <time th:replace="~{fragments/page :: when(${problem.resolvedAt()})}"></time> by
+      <a th:if="${detail.replacedBy() != null}" th:href="@{/problems/{id}(id=${detail.replacedBy()})}" th:text="'problem ' + ${detail.replacedBy()}">problem 5</a><span th:if="${detail.replacedBy() == null}">a newer problem</span>, because the same setting changed again.</p>
+  </div>
+
+  <div th:class="${problem.open()} ? 'grid-2 grid-even' : null">
+    <section class="card" aria-labelledby="facts-h">
+      <div class="card-head"><h2 id="facts-h" class="card-title">Details</h2></div>
+      <dl class="facts">
+        <dt>Problem</dt><dd th:text="${problem.id()}">1</dd>
+        <dt>Realm</dt><dd><span th:text="${page.realm()}">shop</span> at <span class="mono" th:text="${page.keycloakUrl()}">http://localhost:8180</span></dd>
+        <dt>Opened</dt>
+        <dd><time th:replace="~{fragments/page :: when(${problem.openedAt()})}"></time> by
+          <th:block th:if="${problem.openedChangeId() != null}"><a th:href="@{/changes/{id}(id=${problem.openedChangeId()})}" th:text="'change ' + ${problem.openedChangeId()}">change 1</a> <span th:text="'(snapshot ' + ${problem.openedSnapshotId()} + ')'">(snapshot 2)</span></th:block>
+          <a th:if="${problem.openedChangeId() == null}" th:href="@{'/canary#run-' + ${problem.openedCanaryRunId()}}" th:text="'canary run ' + ${problem.openedCanaryRunId()}">canary run 3</a>
+        </dd>
+        <dt>Rule</dt><dd><code th:text="${problem.ruleId()}">scope-mapping</code></dd>
+      </dl>
+    </section>
+    <section aria-labelledby="accept-h" class="card accept" th:if="${problem.open()}">
+      <div class="card-head"><h2 id="accept-h" class="card-title" th:text="${problem.canary()} ? 'Is the new token content intended?' : 'Is this change intended?'">Is this change intended?</h2></div>
+      <p>If yes, accept it. The problem closes without a "fixed" alert.</p>
+      <p class="card-actions"><a th:href="@{/problems/{id}/accept(id=${problem.id()})}" role="button" class="secondary" data-dialog="accept-dialog">Accept…</a></p>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="what-h" th:unless="${problem.canary()}">
+    <div class="card-head"><h2 id="what-h" class="card-title">What changed</h2></div>
+    <p class="meta" th:if="${detail.causes().isEmpty()}">No change items are linked to this problem.</p>
+    <ul class="change-items" th:unless="${detail.causes().isEmpty()}">
+      <li th:each="item : ${detail.causes()}"><div th:replace="~{fragments/page :: item(${item}, ${problem.id()})}"></div></li>
+    </ul>
+  </section>
+
+  <th:block th:if="${problem.canary() and detail.openingRun() != null}">
+    <section class="card" aria-labelledby="failed-h" th:unless="${detail.openingRun().failures().isEmpty()}">
+      <div class="card-head"><h2 id="failed-h" class="card-title">What failed</h2></div>
+      <ul class="checklist checklist-failed">
+        <li th:each="failure : ${detail.openingRun().failures()}" th:text="${failure}">realm_access is missing from the token</li>
+      </ul>
+    </section>
+    <section class="card" aria-labelledby="error-h" th:if="${detail.openingRun().outcome() == 'error'}">
+      <div class="card-head"><h2 id="error-h" class="card-title">Last error</h2></div>
+      <p th:text="${#strings.capitalize(fmt.canaryError(detail.openingRun().errorKind()))} + '.'">Keycloak is not reachable.</p>
+      <p class="meta mono" th:if="${detail.openingRun().errorMessage() != null}" th:text="${detail.openingRun().errorMessage()}">ConnectException</p>
+    </section>
+    <section class="card" aria-labelledby="cause-h" th:if="${detail.likelyCause() != null}">
+      <div class="card-head"><h2 id="cause-h" class="card-title">Likely cause</h2></div>
+      <p><span th:text="${detail.likelyCause().firstSentence()}">Role SALES_MANAGER was added</span>
+        (<a th:href="@{/changes/{id}(id=${detail.likelyCause().id()})}" th:text="'change ' + ${detail.likelyCause().id()}">change 1</a> at <time th:replace="~{fragments/page :: when(${detail.likelyCause().detectedAt()})}"></time><th:block th:each="opened : ${detail.likelyCause().opened()}">, <a th:href="@{/problems/{id}(id=${opened.id()})}" th:text="'problem ' + ${opened.id()}">problem 1</a></th:block>)</p>
+      <p class="who" th:each="line : ${detail.likelyCauseWho()}" th:text="${line.strip()}">Who: added at …</p>
+    </section>
+  </th:block>
+
+  <div class="grid-2 grid-even">
+    <section class="card" aria-labelledby="why-h">
+      <div class="card-head"><h2 id="why-h" class="card-title"><i class="pi pi-info-circle" aria-hidden="true"></i>Why it matters</h2></div>
+      <p class="prose" th:text="${problem.explanation()}">Client scope 'roles' had no role scope mappings …</p>
+    </section>
+    <section class="card" aria-labelledby="fix-h">
+      <div class="card-head"><h2 id="fix-h" class="card-title"><i class="pi pi-wrench" aria-hidden="true"></i>How to fix</h2></div>
+      <p class="prose" th:text="${problem.suggestedFix()}">Remove role SALES_MANAGER from the scope mapping …</p>
+    </section>
+  </div>
+
+  <section class="card table-card" aria-labelledby="changes-h" th:if="${detail.openedBy() != null or detail.fixedBy() != null or detail.likelyCause() != null}">
+    <div class="card-head"><h2 id="changes-h" class="card-title">Changes</h2></div>
+    <div class="table-scroll" role="region" aria-label="Changes linked to this problem" tabindex="0">
+      <table>
+        <caption class="visually-hidden" th:text="'Changes linked to problem ' + ${problem.id()}">Changes linked to problem 1</caption>
+        <thead><tr><th scope="col">Role</th><th scope="col">Change</th><th scope="col">Detected</th><th scope="col">What changed</th></tr></thead>
+        <tbody>
+          <tr th:if="${detail.openedBy() != null}" th:with="c=${detail.openedBy()}">
+            <th scope="row">Opened this problem</th><td class="nowrap"><a th:href="@{/changes/{id}(id=${c.id()})}" th:text="'Change ' + ${c.id()}">Change 1</a></td>
+            <td class="nowrap"><time th:datetime="${fmt.iso(c.detectedAt())}" th:text="${fmt.time(c.detectedAt())}"></time></td><td class="cell-text" th:text="${fmt.cut(c.firstSentence())}">Role SALES_MANAGER was added</td>
+          </tr>
+          <tr th:if="${detail.likelyCause() != null}" th:with="c=${detail.likelyCause()}">
+            <th scope="row">Likely cause</th><td class="nowrap"><a th:href="@{/changes/{id}(id=${c.id()})}" th:text="'Change ' + ${c.id()}">Change 1</a></td>
+            <td class="nowrap"><time th:datetime="${fmt.iso(c.detectedAt())}" th:text="${fmt.time(c.detectedAt())}"></time></td><td class="cell-text" th:text="${fmt.cut(c.firstSentence())}">Role SALES_MANAGER was added</td>
+          </tr>
+          <tr th:if="${detail.fixedBy() != null}" th:with="c=${detail.fixedBy()}">
+            <th scope="row" th:text="${problem.resolution() == 'fixed'} ? 'Fixed this problem' : 'Closed this problem'">Fixed this problem</th><td class="nowrap"><a th:href="@{/changes/{id}(id=${c.id()})}" th:text="'Change ' + ${c.id()}">Change 2</a></td>
+            <td class="nowrap"><time th:datetime="${fmt.iso(c.detectedAt())}" th:text="${fmt.time(c.detectedAt())}"></time></td><td class="cell-text" th:text="${fmt.cut(c.firstSentence())}">Role SALES_MANAGER was removed</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-section" th:unless="${detail.otherItems().isEmpty()}">
+      <h3 class="section-title">Other changes in the same snapshot</h3>
+      <ul class="rows rows-compact"><li th:each="other : ${detail.otherItems()}"><span class="row-icon" aria-hidden="true"><i class="pi pi-history"></i></span><span class="row-main" th:text="${other}">Realm role SALES_MANAGER was created</span></li></ul>
+    </div>
+  </section>
+
+  <section class="card table-card" aria-labelledby="runs-h" th:if="${problem.canary()}">
+    <div class="card-head"><h2 id="runs-h" class="card-title">Token canary runs</h2></div>
+    <div class="empty-state" th:if="${detail.runs().runs().isEmpty()}"><i class="pi pi-wave-pulse" aria-hidden="true"></i><p>No canary runs are stored for this problem.</p></div>
+    <div class="table-scroll" role="region" aria-label="Token canary runs of this problem" tabindex="0" th:unless="${detail.runs().runs().isEmpty()}">
+      <table>
+        <caption class="visually-hidden">Token canary runs from the run that opened this problem</caption>
+        <thead><tr><th scope="col">Run</th><th scope="col">Started</th><th scope="col" class="col-optional">Trigger</th><th scope="col">Outcome</th><th scope="col">Details</th></tr></thead>
+        <tbody>
+          <tr th:each="run : ${detail.runs().runs()}">
+            <th scope="row" class="nowrap"><a th:href="@{'/canary#run-' + ${run.id()}}" th:text="'Canary run ' + ${run.id()}">Canary run 3</a></th>
+            <td class="nowrap"><time th:datetime="${fmt.iso(run.startedAt())}" th:text="${fmt.time(run.startedAt())}"></time></td>
+            <td class="col-optional" th:text="${fmt.canaryTrigger(run.trigger())}">Scheduled</td>
+            <td><strong class="badge" th:classappend="${'badge-' + fmt.canaryStyle(run.outcome())}" th:text="${fmt.canaryOutcome(run.outcome())}">Failed</strong></td>
+            <td class="cell-text">
+              <span th:if="${run.outcome() == 'failed' and !run.failures().isEmpty()}" th:text="${run.failures().get(0)} + (${run.failures().size() > 1} ? ' and ' + ${run.failures().size() - 1} + ' more' : '')">realm_access is missing</span>
+              <span th:if="${run.outcome() == 'error'}" th:text="${#strings.capitalize(fmt.canaryError(run.errorKind()))}">Keycloak is not reachable</span>
+              <span th:if="${run.outcome() == 'passed'}">Every expectation met</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="card-note" th:if="${detail.runs().total() > detail.runs().runs().size()}" th:text="'and ' + ${detail.runs().total() - detail.runs().runs().size()} + ' more runs'">and 14 more runs</p>
+  </section>
+
+  <div class="grid-2 grid-even">
+    <section class="card" aria-labelledby="history-h">
+      <div class="card-head"><h2 id="history-h" class="card-title">History</h2></div>
+      <ol class="history">
+        <li th:each="line : ${history}"><th:block th:if="${!line.time().isEmpty()}"><time th:datetime="${line.iso()}" th:text="${line.time()}"></time> — </th:block><span th:text="${line.text()}">Opened as DANGER by change 1.</span></li>
+      </ol>
+    </section>
+
+    <section class="card table-card" aria-labelledby="alerts-h">
+      <div class="card-head"><h2 id="alerts-h" class="card-title">Alerts</h2></div>
+      <div class="empty-state" th:if="${detail.notifications().isEmpty()}"><i class="pi pi-bell-slash" aria-hidden="true"></i><p>No alerts were queued for this problem. No alert channel was on when it opened.</p></div>
+      <div class="table-scroll" role="region" aria-label="Alerts of this problem" tabindex="0" th:unless="${detail.notifications().isEmpty()}">
+        <table>
+          <caption class="visually-hidden" th:text="'Alerts of problem ' + ${problem.id()} + ' per channel'">Alerts</caption>
+          <thead><tr><th scope="col">Channel</th><th scope="col">Alert</th><th scope="col">Status</th><th scope="col">Last error</th></tr></thead>
+          <tbody>
+            <tr th:each="n : ${detail.notifications()}">
+              <th scope="row" th:text="${n.channel() == 'mail' ? 'E-mail' : (n.channel() == 'telegram' ? 'Telegram' : (n.channel() == 'slack' ? 'Slack' : n.channel()))}">E-mail</th>
+              <td th:text="${n.kind() == 'opened' ? 'Problem opened' : 'Fixed'}">Problem opened</td>
+              <td>
+                <th:block th:if="${n.status() == 'sent'}"><strong class="badge badge-ok">Sent</strong> <time class="meta" th:datetime="${fmt.iso(n.sentAt())}" th:text="${fmt.clock(n.sentAt())}"></time></th:block>
+                <th:block th:if="${n.status() == 'pending'}"><strong class="badge badge-neutral">Waiting</strong> <span class="meta" th:text="${n.attempts() == 0} ? 'not sent yet' : 'attempt ' + ${n.attempts() + 1} + ' of ' + ${maxAttempts} + ', next at ' + ${fmt.clock(n.nextAttemptAt())}">attempt 2 of 10</span></th:block>
+                <th:block th:if="${n.status() == 'failed'}"><strong class="badge badge-danger">Not delivered</strong> <span class="meta" th:text="'gave up after ' + ${fmt.plural(n.attempts(), 'attempt')}">gave up after 10 attempts</span></th:block>
+              </td>
+              <td class="cell-text" th:text="${n.lastError() == null ? '—' : fmt.cut(n.lastError())}">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <th:block th:each="n : ${detail.notifications()}">
+        <details class="mail-text" th:if="${n.channel() == 'mail'}">
+          <summary th:text="${n.kind() == 'opened' ? 'Show the e-mail text of the alert' : 'Show the e-mail text of the fixed message'}">Show the e-mail text</summary>
+          <p class="meta" th:text="'Subject: ' + ${n.subject()}">Subject</p>
+          <pre th:text="${n.body()}">DANGER: …</pre>
+        </details>
+      </th:block>
+    </section>
+  </div>
+
+  <details class="card details-card">
+    <summary>Technical details</summary>
+    <dl class="facts">
+      <dt>Problem</dt><dd th:text="${problem.id()}">1</dd>
+      <dt>Rule</dt><dd th:text="${problem.ruleId()}">scope-mapping</dd>
+      <dt>Subject</dt><dd><code th:text="${problem.subjectKey()}">clientScope:roles|realmRole:SALES_MANAGER</code></dd>
+      <dt th:if="${problem.openedSnapshotId() != null}">Opening snapshot</dt><dd th:if="${problem.openedSnapshotId() != null}" th:text="${problem.openedSnapshotId()}">2</dd>
+    </dl>
+  </details>
+
+  <dialog id="accept-dialog" aria-labelledby="accept-h-dialog" th:if="${problem.open()}"
+          th:attr="aria-describedby=${'accept-intro-dialog' + (problem.severity() == 'danger' ? ' accept-danger-dialog' : '') + (problem.canary() ? ' accept-canary-dialog' : '')}">
+    <form th:replace="~{problems/accept-form :: acceptform(${problem}, '', null, true)}"></form>
+  </dialog>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

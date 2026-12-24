@@ -1,0 +1,78 @@
+{
+  "realm": "staff",
+  "displayName": "Staff (Canarealm lab - LAB ONLY)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "canarealm-admin",
+        "description": "May sign in to the Canarealm web interface."
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "canarealm-ui",
+      "name": "Canarealm web interface",
+      "description": "Sign-in to the Canarealm web interface of the lab (authorization code flow with PKCE). The secret is LAB ONLY.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "canarealm-ui-lab-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "http://localhost:8190",
+      "redirectUris": ["http://localhost:8190/login/oauth2/code/*"],
+      "webOrigins": ["http://localhost:8190"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8190/login*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "ops-admin",
+      "enabled": true,
+      "email": "ops-admin@staff.local",
+      "emailVerified": true,
+      "firstName": "Olivia",
+      "lastName": "Operations",
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ops-admin-lab-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["default-roles-staff", "canarealm-admin"]
+    },
+    {
+      "username": "ops-viewer",
+      "enabled": true,
+      "email": "ops-viewer@staff.local",
+      "emailVerified": true,
+      "firstName": "Victor",
+      "lastName": "Viewer",
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ops-viewer-lab-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["default-roles-staff"]
+    }
+  ]
+}

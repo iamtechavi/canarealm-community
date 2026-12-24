@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('canary')}"></th:block>
+<main id="main" class="main" tabindex="-1" th:with="o=${view.overview()},last=${view.last()}">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Monitoring</p>
+      <h1>Token canary</h1>
+      <p class="page-sub">The token canary logs in as client <strong th:text="${fmt.quoted(o.clientId())}">'canarealm-canary'</strong> and checks that its token still carries what applications need.</p>
+    </div>
+  </div>
+  <div class="banner banner-neutral" th:if="${!o.enabled()}">
+    <p class="banner-title" th:text="'The token canary is turned off by the setting ' + ${o.offSwitch()} + '.'">The token canary is turned off by the setting canarealm.canary.enabled.</p>
+    <p>Its expectations are shown below as they are configured.</p>
+  </div>
+  <th:block th:if="${o.enabled()}">
+    <div class="banner banner-neutral" th:if="${last == null}">
+      <p class="banner-title">The canary has not run yet.</p>
+      <p th:text="'The first run starts about ' + ${fmt.exact(o.initialDelay())} + ' after startup.'">The first run starts about 30 seconds after startup.</p>
+    </div>
+    <div class="banner banner-ok" th:if="${last != null and last.outcome() == 'passed'}">
+      <p class="banner-title"><strong>Last run passed</strong> <span th:text="${fmt.ago(last.startedAt())} + '.'">2 minutes ago.</span></p>
+    </div>
+    <div class="banner banner-danger" th:if="${last != null and last.outcome() == 'failed'}">
+      <p class="banner-title"><strong>Last run failed</strong> <span th:text="${fmt.ago(last.startedAt())} + ': ' + ${fmt.plural(last.failures().size(), 'expectation')} + ' not met.'">1 minute ago: 4 expectations not met.</span>
+        <th:block th:if="${view.openProblem() != null}">See <a th:href="@{/problems/{id}(id=${view.openProblem().id()})}" th:text="'problem ' + ${view.openProblem().id()}">problem 2</a>.</th:block></p>
+    </div>
+    <div class="banner banner-warning" th:if="${last != null and last.outcome() == 'error'}">
+      <p class="banner-title"><strong>The canary cannot check tokens</strong><span th:text="': ' + (${view.errorsInARow() == 1} ? 'the last run ended in an error.' : 'the last ' + ${view.errorsInARow()} + ' runs ended in an error.')">: the last 3 runs ended in an error.</span></p>
+      <p th:text="${#strings.capitalize(fmt.canaryError(last.errorKind()))} + '.'">Keycloak is not reachable.</p>
+    </div>
+  </th:block>
+
+  <div th:class="${last != null} ? 'grid-2' : null">
+    <section class="card" aria-labelledby="last-h" th:if="${last != null}">
+      <div class="card-head"><h2 id="last-h" class="card-title">Last run</h2></div>
+      <dl class="facts">
+        <dt>Outcome</dt><dd><strong class="badge" th:classappend="${'badge-' + fmt.canaryStyle(last.outcome())}" th:text="${fmt.canaryOutcome(last.outcome())}">Passed</strong></dd>
+        <dt>Started</dt><dd><time th:replace="~{fragments/page :: when(${last.startedAt()})}"></time></dd>
+        <dt>Trigger</dt><dd th:text="${fmt.canaryTrigger(last.trigger())}">Scheduled</dd>
+        <dt>Duration</dt><dd th:text="${fmt.millis(last.startedAt(), last.finishedAt())}">35 ms</dd>
+        <dt>Token lifetime</dt><dd th:text="${view.lastLifetime() == null ? 'not known yet' : fmt.plural(view.lastLifetime(), 'second') + ' (' + fmt.seconds(view.lastLifetime()) + '), allowed at most ' + fmt.exact(o.maxLifetime())}">300 seconds (5 minutes), allowed at most 10 minutes</dd>
+        <th:block th:if="${last.likelyChangeId() != null}"><dt>Likely cause</dt><dd><a th:href="@{/changes/{id}(id=${last.likelyChangeId()})}" th:text="'Change ' + ${last.likelyChangeId()}">Change 1</a></dd></th:block>
+      </dl>
+    </section>
+
+    <div class="stack">
+      <section class="card" aria-labelledby="expect-h">
+        <div class="card-head"><h2 id="expect-h" class="card-title">What the canary expects</h2></div>
+        <ul class="checklist checklist-plain">
+          <li th:each="line : ${o.expectations()}" th:text="${line}">The token has a realm_access claim</li>
+        </ul>
+      </section>
+      <section class="card" aria-labelledby="sched-h">
+        <div class="card-head"><h2 id="sched-h" class="card-title">Schedule</h2></div>
+        <p th:if="${o.scheduled()}" th:text="${#strings.capitalize(fmt.every(o.interval()))} + ', the first run ' + ${fmt.exact(o.initialDelay())} + ' after startup, and right after every stored change. A WARNING opens after ' + ${fmt.plural(o.errorsBeforeWarning(), 'error')} + ' in a row.'">Every 5 minutes …</p>
+        <p th:unless="${o.scheduled()}">Scheduled runs are off (canarealm.scheduler.enabled is false). The canary still runs right after every stored change.</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="card table-card" aria-labelledby="runs-h">
+    <div class="card-head"><h2 id="runs-h" class="card-title">Recent runs</h2></div>
+    <div class="empty-state" th:if="${view.runs().isEmpty()}">
+      <i class="pi pi-wave-pulse" aria-hidden="true"></i>
+      <p th:text="'The canary has not run yet. The first run starts about ' + ${fmt.exact(o.initialDelay())} + ' after startup.'">The canary has not run yet.</p>
+    </div>
+    <div class="table-scroll" role="region" aria-label="Recent canary runs" tabindex="0" th:unless="${view.runs().isEmpty()}">
+      <table>
+        <caption class="visually-hidden">Recent canary runs, newest first</caption>
+        <thead><tr><th scope="col">Run</th><th scope="col">Started</th><th scope="col" class="col-optional">Trigger</th><th scope="col">Outcome</th><th scope="col">Details</th><th scope="col">Problem</th></tr></thead>
+        <tbody>
+          <tr th:each="run : ${view.runs()}" th:id="'run-' + ${run.id()}">
+            <th scope="row" class="nowrap" th:text="'Canary run ' + ${run.id()}">Canary run 3</th>
+            <td class="nowrap"><time th:datetime="${fmt.iso(run.startedAt())}" th:text="${fmt.time(run.startedAt())}"></time></td>
+            <td class="col-optional" th:text="${fmt.canaryTrigger(run.trigger())}">After a change</td>
+            <td><strong class="badge" th:classappend="${'badge-' + fmt.canaryStyle(run.outcome())}" th:text="${fmt.canaryOutcome(run.outcome())}">Failed</strong></td>
+            <td class="cell-text">
+              <ul class="plain" th:if="${run.outcome() == 'failed'}">
+                <li th:each="failure, stat : ${run.failures()}" th:if="${stat.index < 2}" th:text="${failure}">realm_access is missing from the token</li>
+                <li class="meta" th:if="${run.failures().size() > 2}" th:text="'and ' + ${run.failures().size() - 2} + ' more'">and 2 more</li>
+              </ul>
+              <th:block th:if="${run.outcome() == 'error'}"><span th:text="${#strings.capitalize(fmt.canaryError(run.errorKind()))}">Keycloak is not reachable</span><br><span class="meta" th:if="${run.errorMessage() != null}" th:text="${fmt.cut(run.errorMessage())}"></span></th:block>
+              <span th:if="${run.outcome() == 'passed'}" th:text="${run.lifetimeSeconds() == null ? 'Every expectation met' : 'Every expectation met, token lifetime ' + fmt.plural(run.lifetimeSeconds(), 'second')}">Every expectation met</span>
+            </td>
+            <td class="nowrap">
+              <a th:each="opened : ${run.opened()}" th:href="@{/problems/{id}(id=${opened.id()})}" th:text="'Problem ' + ${opened.id()}">Problem 2</a>
+              <span class="meta" th:if="${run.opened().isEmpty()}">—</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="card-note" th:if="${view.total() > view.runs().size()}" th:text="'The newest ' + ${view.runs().size()} + ' of ' + ${view.total()} + ' runs are shown.'">The newest 50 of 120 runs are shown.</p>
+  </section>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>
