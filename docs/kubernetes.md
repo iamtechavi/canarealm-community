@@ -41,6 +41,7 @@ appear in your values file or in Helm's release history. The key names are fixed
 | `mail-password` | when `mail.enabled` and your SMTP server needs a login | `SPRING_MAIL_PASSWORD` |
 | `database-password` | when `database.type` is `postgresql` | `SPRING_DATASOURCE_PASSWORD` |
 | `oidc-client-secret`, `telegram-bot-token`, `slack-webhook-url` | optional, for Pro features | `CANAREALM_UI_OIDC_CLIENTSECRET`, `CANAREALM_ALERTS_TELEGRAM_BOTTOKEN`, `CANAREALM_ALERTS_SLACK_WEBHOOKURL` |
+| `license-key` | optional, the Canarealm Pro license key ([license.md](license.md)) | `CANAREALM_LICENSE_KEY` |
 
 This asks for the values without showing them, makes the bcrypt hash of the administrator password (as in
 [step 4 of install.md](install.md#step-4-set-the-administrator-password)) and creates the Secret. The values
@@ -58,7 +59,7 @@ rm -rf "$secrets"; unset value hash
 ```
 
 Add the optional keys the same way, as more files in that folder (`mail-password`, `database-password`,
-`canary-client-secret`). The chart passes an optional key only when the Secret has it.
+`canary-client-secret`, `license-key`). The chart passes an optional key only when the Secret has it.
 
 Canarealm reads the Secret only when the pod starts. After a change of the Secret, restart it:
 `kubectl -n canarealm rollout restart deploy/canarealm`.
@@ -240,12 +241,18 @@ port-forward` come from the node and keep working.
 
 ## Pro features
 
-The token canary, Telegram and Slack alerts and Keycloak sign-in need a Canarealm Pro license. License
-keys are not available in this version yet, so these features stay off. Their settings go into
+The token canary, Telegram and Slack alerts, Keycloak sign-in, the Pro risk rules and Undo need a
+Canarealm Pro license. The key goes into the Secret as `license-key` (see [license.md](license.md));
+without it these features stay off. Their settings go into
 `extraEnv` (see [configuration.md](configuration.md)), their secrets into the optional Secret keys above.
 With a license, the token canary is on by default and needs the key `canary-client-secret`; without it the
 pod stops at startup and names the setting. To use the other Pro features without the canary, add
 `CANAREALM_CANARY_ENABLED` with the value `false` to `extraEnv`.
+
+The chart passes the key as an environment variable, so a new key in the Secret needs a pod restart
+(`kubectl -n canarealm rollout restart deploy/canarealm`, as above). With a monthly plan you can avoid that each
+month: turn on the license refresh (`CANAREALM_LICENSE_REFRESH_ENABLED` and `CANAREALM_LICENSE_REFRESH_URL` in
+`extraEnv`), and Canarealm fetches the renewed key by itself.
 
 ## Upgrades
 

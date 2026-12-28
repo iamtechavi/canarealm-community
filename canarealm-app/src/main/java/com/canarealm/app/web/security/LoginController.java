@@ -54,8 +54,11 @@ public class LoginController {
             message = new Message("You are signed out.", false, "ok");
         } else if (request.getParameter("expired") != null) {
             message = new Message("Your session ended. Sign in again.", false, "warning");
+        } else if (request.getParameter("method-off") != null) {
+            message = new Message("Sign-in through Keycloak is off at the moment. Use the administrator password.", true,
+                    "warning");
         }
-        List<SignInMethod> methods = signInMethods.orderedStream().toList();
+        List<SignInMethod> methods = signInMethods.orderedStream().filter(SignInMethod::available).toList();
         AdminAccount admin = account.getIfAvailable();
         model.addAttribute("message", message);
         model.addAttribute("signInMethods", methods);

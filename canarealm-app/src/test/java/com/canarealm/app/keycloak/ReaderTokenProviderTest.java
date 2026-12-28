@@ -64,6 +64,19 @@ class ReaderTokenProviderTest {
     }
 
     @Test
+    void eachNewTokenTellsTheKeycloakClockItsIssueTime() {
+        KeycloakClock keycloak = new KeycloakClock(clock);
+        ReaderTokenProvider observed = new ReaderTokenProvider(builder.build(), TARGET, clock, keycloak);
+        String jwt = TokenClaimsTest.jwt("{\"iat\":" + clock.instant().plusSeconds(3600).getEpochSecond() + "}");
+        expectTokenRequest(server).andRespond(withSuccess(tokenResponse(jwt, 300), MediaType.APPLICATION_JSON));
+
+        assertThat(observed.token()).isEqualTo(jwt);
+        assertThat(observed.token()).isEqualTo(jwt);
+        assertThat(keycloak.offset()).contains(Duration.ofSeconds(3600));
+        server.verify();
+    }
+
+    @Test
     void cachesTheTokenUntilShortlyBeforeItExpires() {
         expectTokenRequest(server).andRespond(withSuccess(tokenResponse("t1", 300), MediaType.APPLICATION_JSON));
         expectTokenRequest(server).andRespond(withSuccess(tokenResponse("t2", 300), MediaType.APPLICATION_JSON));

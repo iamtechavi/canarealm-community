@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.canarealm.app.KeycloakTestImage;
 import com.canarealm.app.snapshot.KeycloakAdmin;
-import com.canarealm.app.web.ProStatus;
+import com.canarealm.app.web.ProStatusSource;
 import com.canarealm.core.alert.Notifier;
 import com.canarealm.core.config.KeycloakTarget;
 import com.canarealm.core.snapshot.CanonicalJson;
@@ -215,7 +215,7 @@ class AlertsIT {
         assertThat(context.getBeansOfType(Notifier.class)).hasSize(1);
         assertThat(context.getBeansOfType(OutboxSender.class)).containsOnlyKeys("mailOutboxSender");
         assertThat(context.getBean(AlertChannels.class).names()).containsExactly("mail");
-        assertThat(context.getBean(ProStatus.class).installed()).isFalse();
+        assertThat(context.getBean(ProStatusSource.class).current().installed()).isFalse();
         assertThat(applicationLog)
                 .contains("Canarealm Pro features are not part of this build: no Pro module is present")
                 .contains("canarealm.alerts.telegram.enabled is true, but this build has no Pro module, so the setting"

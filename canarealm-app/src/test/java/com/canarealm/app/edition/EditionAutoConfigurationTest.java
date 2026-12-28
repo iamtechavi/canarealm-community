@@ -5,6 +5,7 @@ package com.canarealm.app.edition;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.canarealm.app.web.ProStatus;
+import com.canarealm.app.web.ProStatusSource;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,11 +26,13 @@ class EditionAutoConfigurationTest {
     @Test
     void withoutAnotherStatusTheBuildSaysThatItHasNoProModule() {
         runner.run(context -> {
-            ProStatus pro = context.getBean(ProStatus.class);
+            ProStatus pro = context.getBean(ProStatusSource.class).current();
             assertThat(pro.installed()).isFalse();
             assertThat(pro.features()).isEmpty();
             assertThat(pro.anyOn()).isFalse();
-            assertThat(pro.warning()).isEmpty();
+            assertThat(pro.notice().present()).isFalse();
+            assertThat(pro.licensedTo()).isEmpty();
+            assertThat(pro.details()).isEmpty();
             assertThat(pro.license()).isEqualTo("Not in this build: the Pro features come with the official image");
             assertThat(pro.offBadge()).isEqualTo("Not in this build");
             assertThat(pro.offReason()).contains("official Canarealm image");
@@ -39,8 +42,8 @@ class EditionAutoConfigurationTest {
     @Test
     void aStatusFromAnExtensionModuleReplacesTheDefault() {
         runner.withUserConfiguration(InstalledStatus.class).run(context -> {
-            assertThat(context.getBeansOfType(ProStatus.class)).hasSize(1);
-            ProStatus pro = context.getBean(ProStatus.class);
+            assertThat(context.getBeansOfType(ProStatusSource.class)).hasSize(1);
+            ProStatus pro = context.getBean(ProStatusSource.class).current();
             assertThat(pro.installed()).isTrue();
             assertThat(pro.on(ProStatus.TOKEN_CANARY)).isTrue();
             assertThat(pro.on(ProStatus.CHAT_ALERTS)).isFalse();
@@ -71,8 +74,20 @@ class EditionAutoConfigurationTest {
     }
 
     @Test
+    void aNoticeHasAKnownLevelAndTheOffReasonHasADefault() {
+        ProStatus status = new ProStatus(true, "x", "Licensed to A", new ProStatus.Notice("loud", "Renew"), "", List.of(),
+                List.of(new ProStatus.Detail("Plan", "Pro", null)));
+
+        assertThat(status.notice().level()).isEqualTo("warning");
+        assertThat(new ProStatus.Notice("danger", "x").level()).isEqualTo("danger");
+        assertThat(status.offReason()).isEqualTo("Needs a Canarealm Pro license.");
+        assertThat(status.details()).hasSize(1);
+        assertThat(ProStatus.Notice.none().present()).isFalse();
+    }
+
+    @Test
     void anInstalledProModuleLogsItsOwnStatus(CapturedOutput output) {
-        EditionAutoConfiguration.logStartup(new InstalledStatus().proStatus(),
+        EditionAutoConfiguration.logStartup(new InstalledStatus().proStatusSource().current(),
                 new MockEnvironment().withProperty("canarealm.alerts.slack.enabled", "true"));
 
         assertThat(output).doesNotContain("not part of this build").doesNotContain("has no Pro module");
@@ -82,10 +97,11 @@ class EditionAutoConfigurationTest {
     static class InstalledStatus {
 
         @Bean
-        ProStatus proStatus() {
-            return new ProStatus(true, "Canarealm Pro license", "", List.of(
+        ProStatusSource proStatusSource() {
+            ProStatus status = new ProStatus(true, "Canarealm Pro license", List.of(
                     new ProStatus.Feature(ProStatus.TOKEN_CANARY, "token canary", true),
                     new ProStatus.Feature(ProStatus.CHAT_ALERTS, "Telegram and Slack alerts", false)));
+            return () -> status;
         }
     }
 }

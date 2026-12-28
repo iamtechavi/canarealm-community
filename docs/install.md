@@ -268,6 +268,7 @@ All lines of the file:
 | `CANAREALM_UI_ADMIN_USERNAME` | `admin` | The user name for the web interface |
 | `CANAREALM_UI_ADMIN_PASSWORD` | empty | The bcrypt hash of its password, see step 4. Empty: a new random password at every start, written to the log once |
 | `CANAREALM_PUBLICURL` | empty | The address users type to reach Canarealm, for example `https://canarealm.example.com`. Set it behind a reverse proxy. The Caddy file sets it for you |
+| `CANAREALM_LICENSE_KEY` | empty | Your Canarealm Pro license key (`CRL1.…`). Empty: the free features only. See [license.md](license.md) |
 | `CANAREALM_ALERTS_MAIL_ENABLED` | `false` | `true` sends e-mail alerts, see [E-mail alerts](#e-mail-alerts) |
 | `CANAREALM_ALERTS_MAIL_FROM` | `canarealm@example.com` | The sender address |
 | `CANAREALM_ALERTS_MAIL_TO` | `secops@example.com` | The recipients, separated by commas |
@@ -341,12 +342,13 @@ following it; Canarealm keeps running):
 Risk rules on: scope-mapping, default-scope-removed, protocol-mapper
 The administrator 'admin' signs in with the configured bcrypt password
 Canarealm 0.1.0 configured for realm 'my-realm' at https://sso.example.com (reader client 'canarealm-reader', check interval PT5M)
-Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules)
+License keys trusted by this build: prod-2027a, prod-2027b
+Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo)
 Check 1 of realm 'my-realm': changed, first snapshot 1 (hash 3f64b95d16ec), 747 ms
 ```
 
 An image built from the community source prints `Canarealm Pro features are not part of this build: no Pro
-module is present, so Pro settings are ignored` in place of the `Pro features are off (no license)` line.
+module is present, so Pro settings are ignored` in place of the two license lines.
 The hash and the time are different for every realm. The first check runs 10 seconds after the start, then one every 5 minutes. Each check writes one line.
 `unchanged` means the realm did not change; `failed` means Canarealm could not read the realm, and the
 line says why (see [Troubleshooting](#troubleshooting)). The container stays healthy when Keycloak is

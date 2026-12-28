@@ -117,7 +117,8 @@ SPRING_PROFILES_ACTIVE=local SPRING_CONFIG_ADDITIONAL_LOCATION=file:docker/keycl
   CANAREALM_DATA_DIR=build/lab-data java -jar canarealm-app/build/libs/canarealm-app-0.1.0-SNAPSHOT.jar
 ```
 
-Add your license settings to that command, and the Telegram and Slack settings from
+Add your license settings to that command (`CANAREALM_LICENSE_KEY` or `CANAREALM_LICENSE_FILE`, see
+[docs/license.md](../../docs/license.md)), and the Telegram and Slack settings from
 [docs/alerts.md](../../docs/alerts.md#trying-it-without-a-real-bot) to see the chat messages on local
 recorders (ports 8191 and 8192 are not used by the lab). The log then shows:
 

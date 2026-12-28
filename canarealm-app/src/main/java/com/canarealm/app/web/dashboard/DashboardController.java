@@ -18,6 +18,7 @@ import com.canarealm.app.web.CanaryTexts;
 import com.canarealm.app.web.Channels;
 import com.canarealm.app.web.Formats;
 import com.canarealm.app.web.ProStatus;
+import com.canarealm.app.web.ProStatusSource;
 import com.canarealm.core.config.KeycloakTarget;
 import com.canarealm.core.snapshot.CanonicalJson;
 import jakarta.servlet.http.HttpServletResponse;
@@ -41,13 +42,13 @@ public class DashboardController {
 
     private final JdbcUiQueries queries;
     private final KeycloakTarget target;
-    private final ProStatus pro;
+    private final ProStatusSource pro;
     private final ObjectProvider<CanaryOverview> canary;
     private final AlertChannels channels;
     private final SchedulerProperties scheduler;
     private final Formats formats;
 
-    public DashboardController(JdbcUiQueries queries, KeycloakTarget target, ProStatus pro,
+    public DashboardController(JdbcUiQueries queries, KeycloakTarget target, ProStatusSource pro,
             ObjectProvider<CanaryOverview> canary, AlertChannels channels, SchedulerProperties scheduler, Clock clock) {
         this.queries = queries;
         this.target = target;
@@ -115,7 +116,7 @@ public class DashboardController {
         CanaryOverview overview = canary.getIfAvailable();
         CanaryRun lastRun = overview == null ? null
                 : realm.flatMap(id -> queries.canaryRuns(id, overview.clientId(), 1).stream().findFirst()).orElse(null);
-        List<Channels.Channel> channelList = Channels.of(channels, pro);
+        List<Channels.Channel> channelList = Channels.of(channels, pro.current());
         Card check = checkCard(last, snapshots);
         Card canaryCard = canaryCard(overview, lastRun);
         Card channelCard = channelCard(channelList, stats);
@@ -174,8 +175,9 @@ public class DashboardController {
     }
 
     private Card canaryCard(CanaryOverview overview, CanaryRun run) {
-        if (!pro.on(ProStatus.TOKEN_CANARY)) {
-            return new Card(pro.offBadge(), "outline", null, List.of(pro.offReason()));
+        ProStatus status = pro.current();
+        if (!status.on(ProStatus.TOKEN_CANARY)) {
+            return new Card(status.offBadge(), "outline", null, List.of(status.offReason()));
         }
         if (overview == null || !overview.enabled()) {
             return new Card("Off", "neutral", null, List.of(overview == null ? "The token canary is not set up."

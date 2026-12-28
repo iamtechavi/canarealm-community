@@ -15,6 +15,7 @@ import com.canarealm.app.check.CheckScheduling;
 import com.canarealm.app.check.ExtraRules;
 import com.canarealm.app.check.RiskRules;
 import com.canarealm.app.web.ProStatus;
+import com.canarealm.app.web.ProStatusSource;
 import com.canarealm.app.web.security.AdminAccount;
 import com.canarealm.app.web.security.InvalidUiConfigurationException;
 import com.canarealm.app.web.security.SignInMethod;
@@ -170,7 +171,7 @@ class RuntimeConfigurationIT {
                 assertThat(target.canary().clientId()).isEqualTo("canarealm-canary");
                 assertThat(target.canary().hasSecret()).isFalse();
                 assertThat(target.canary().clientSecret()).isEmpty();
-                assertThat(context.getBean(ProStatus.class).installed()).isFalse();
+                assertThat(context.getBean(ProStatusSource.class).current().installed()).isFalse();
             }
         }
 
@@ -345,7 +346,7 @@ class RuntimeConfigurationIT {
         env.put("CANAREALM_RULES_LIFETIMES_ACCESSTOKEN", "30s");
 
         try (ConfigurableApplicationContext context = start(env)) {
-            ProStatus pro = context.getBean(ProStatus.class);
+            ProStatus pro = context.getBean(ProStatusSource.class).current();
             assertThat(pro.installed()).isFalse();
             assertThat(pro.features()).isEmpty();
             assertThat(context.getBeansOfType(ExtraRules.class)).isEmpty();

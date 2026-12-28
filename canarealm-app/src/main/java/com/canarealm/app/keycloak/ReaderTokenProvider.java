@@ -22,15 +22,21 @@ public class ReaderTokenProvider {
     private final URI serverUrl;
     private final ClientCredentials reader;
     private final Clock clock;
+    private final KeycloakClock keycloakClock;
     private final ReentrantLock lock = new ReentrantLock();
 
     private CachedToken cached;
 
     public ReaderTokenProvider(RestClient http, KeycloakTarget target, Clock clock) {
+        this(http, target, clock, new KeycloakClock(clock));
+    }
+
+    public ReaderTokenProvider(RestClient http, KeycloakTarget target, Clock clock, KeycloakClock keycloakClock) {
         this.login = new ClientCredentialsLogin(http, target);
         this.serverUrl = target.url();
         this.reader = target.reader();
         this.clock = clock;
+        this.keycloakClock = keycloakClock;
     }
 
     public String token() {
@@ -62,6 +68,7 @@ public class ReaderTokenProvider {
         } catch (ClientCredentialsLogin.LoginFailure e) {
             throw rejected(e);
         }
+        keycloakClock.observedToken(KeycloakClock.READER, answer.accessToken());
         long expiresIn = answer.expiresIn();
         Duration lifetime = expiresIn > 0 ? Duration.ofSeconds(expiresIn) : DEFAULT_LIFETIME;
         Duration margin = lifetime.dividedBy(2).compareTo(RENEW_BEFORE_EXPIRY) < 0 ? lifetime.dividedBy(2) : RENEW_BEFORE_EXPIRY;

@@ -393,7 +393,8 @@ Keycloak is in [docs/reader-permissions.md](docs/reader-permissions.md).
 - The community source (`canarealm-core`, `canarealm-app`, build files, `docker/`, `deploy/`, `docs/`) is
   Apache-2.0, unless a file says otherwise.
 - The Pro module is proprietary and not part of the community source. Its features need a paid license
-  key. The official image contains it, but without a key the Pro features stay off.
+  key ([docs/license.md](docs/license.md)). The official image contains it, but without a key the Pro
+  features stay off.
 
 Details are in [LICENSE.md](LICENSE.md).
 
@@ -450,12 +451,18 @@ What works today:
   hand, and a full restore of an earlier snapshot is not offered. A Testcontainers test makes each supported
   risky change in Keycloak 26.8.3, undoes it through a master-realm writer and checks the hash of the lab
   import.
+- Pro license keys: a key is one signed line of text that Canarealm checks offline, with the public keys
+  built into it. The footer of every page says who it is licensed to, the plan, the end date and the number
+  of Keycloak instances. A banner shows before the end, during the 14 days of grace and after the end; then
+  the Pro features switch off by themselves while monitoring keeps running and no data is deleted. Setting
+  the computer's clock back does not extend a key. An optional license refresh, off by default, fetches a
+  renewed key or learns that a license was withdrawn (see [docs/license.md](docs/license.md)).
 - A container image for `linux/amd64` and `linux/arm64` (non-root, read-only root filesystem, built-in
   health probe, reproducible), Docker Compose files, a Helm chart and a CI workflow. The official image is
   released by the maintainer's release workflow, which signs it and attaches SBOMs. The integration tests
   also pass with Keycloak 26.5.7, 26.6.4, 26.7.5 and 26.8.4.
 
-Not built yet: license keys, read-only users, and the other Pro features listed in
+Not built yet: read-only users, and the other Pro features listed in
 [docs/architecture.md](docs/architecture.md#pro-features).
 
 ## Docs
@@ -480,6 +487,9 @@ Not built yet: license keys, read-only users, and the other Pro features listed 
   with the lab's Mailpit and local recorders
 - [docs/canary.md](docs/canary.md): the token canary: setting up its client in Keycloak, its
   expectations, passed, failed and error, its problems, the likely cause and its limits
+- [docs/license.md](docs/license.md): Pro license keys: entering a key, what Canarealm checks offline, the
+  warnings, grace and the end of a license, the clock rules, and the optional refresh and exactly what it
+  sends
 - [docs/undo.md](docs/undo.md): Undo (Pro): what it puts back and what not, the writer account and its
   rights, typed confirmation, the audit, and why there is no full restore
 - [docs/web-ui.md](docs/web-ui.md): the web interface: signing in with the administrator password or

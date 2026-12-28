@@ -433,7 +433,8 @@ name no version: they download the Compose files of the latest release, whose `.
 Official releases (the image `ghcr.io/iamtechavi/canarealm`, the Helm chart and the release files) are
 built from the same source plus the closed Pro module, in the maintainer's private build repository. Its
 release workflow runs every test, builds the image with Jib for both platforms, scans it with Trivy,
-starts it once to check that the Pro features stay off without a license key, signs it keyless with
+starts it once to check that it accepts only license keys signed with the production keys and keeps the
+Pro features off without one, signs it keyless with
 cosign and attests the SBOMs. It then publishes the Compose files, the SBOMs, the chart and `SHA256SUMS` as
 a release of the [community repository](https://github.com/iamtechavi/canarealm-community/releases). How
 to check a release is in

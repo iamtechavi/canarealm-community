@@ -27,12 +27,12 @@ public class PageModelAdvice {
 
     private final JdbcUiQueries queries;
     private final KeycloakTarget target;
-    private final ProStatus pro;
+    private final ProStatusSource pro;
     private final Environment environment;
     private final Formats formats;
     private final ObjectProvider<UndoDesk> undo;
 
-    public PageModelAdvice(JdbcUiQueries queries, KeycloakTarget target, ProStatus pro, Environment environment,
+    public PageModelAdvice(JdbcUiQueries queries, KeycloakTarget target, ProStatusSource pro, Environment environment,
             Clock clock, ObjectProvider<UndoDesk> undo) {
         this.undo = undo;
         this.queries = queries;
@@ -54,9 +54,10 @@ public class PageModelAdvice {
                 .map(queries::openCounts).orElse(NONE);
         String commit = environment.getProperty("git.commit.id.abbrev", "");
         boolean lab = Arrays.asList(environment.getActiveProfiles()).contains("local");
+        ProStatus status = pro.current();
         return new PageContext(target.realm(), target.url().toString(), counts.total(), counts.danger(),
-                user == null ? null : user.name(),
-                user == null ? null : user.method(), pro.warning(), lab, CanarealmVersion.version(), commit,
+                user == null ? null : user.name(), user == null ? null : user.method(), status.notice().text(),
+                status.notice().level(), status.licensedTo(), lab, CanarealmVersion.version(), commit,
                 csrfHeaders(request), user != null && undo.getIfAvailable() != null);
     }
 

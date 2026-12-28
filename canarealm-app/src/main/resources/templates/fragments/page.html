@@ -49,6 +49,7 @@
     <div class="sidebar-foot">
       <p><i class="pi pi-server" aria-hidden="true"></i><span>realm <strong th:text="${page.realm()}">shop</strong></span></p>
       <p><i class="pi pi-user" aria-hidden="true"></i><span th:text="${page.userName() + ' (' + page.userMethod() + ')'}">admin (administrator password)</span></p>
+      <p class="sidebar-license" th:if="${!#strings.isEmpty(page.licensedTo())}"><i class="pi pi-verified" aria-hidden="true"></i><span th:text="${page.licensedTo()}">Licensed to Example GmbH · Pro · valid until 2027-01-24 · for 1 Keycloak instance</span></p>
     </div>
   </nav>
   <div class="sidebar-mask" data-sidebar-close></div>
@@ -56,7 +57,7 @@
 </th:block>
 
 <th:block th:fragment="sitebanners">
-  <p class="banner banner-warning site-banner" th:if="${!#strings.isEmpty(page.warning())}" th:text="${page.warning()}">Warning.</p>
+  <p class="banner site-banner" th:if="${!#strings.isEmpty(page.notice())}" th:classappend="${'banner-' + page.noticeLevel()}" th:text="${page.notice()}">Notice.</p>
   <p class="banner banner-warning site-banner" th:if="${page.labProfile()}">Lab profile 'local' is active: lab settings and passwords. Never use it against a real Keycloak.</p>
 </th:block>
 
@@ -100,6 +101,7 @@
 
 <footer th:fragment="pagefooter" class="site-footer">
   <p>Canarealm <span th:text="${page.version()}">0.1.0-SNAPSHOT</span><th:block th:if="${!#strings.isEmpty(page.commit())}"> · commit <code th:text="${page.commit()}">1a2b3c4</code></th:block> · Times are in UTC · <a th:href="@{/licenses}">Third-party licenses</a></p>
+  <p class="footer-license" th:if="${page != null and !#strings.isEmpty(page.licensedTo())}"><i class="pi pi-verified" aria-hidden="true"></i> <span th:text="${page.licensedTo()}">Licensed to Example GmbH · Pro · valid until 2027-01-24 · for 1 Keycloak instance</span></p>
 </footer>
 
 <strong th:fragment="severity(value)" class="badge" th:classappend="${'badge-' + value}" th:text="${#strings.toUpperCase(value)}">DANGER</strong>

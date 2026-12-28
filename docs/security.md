@@ -52,6 +52,7 @@ on another host.
 | `problem` | The problems the rules opened, and for an accepted problem who accepted it (a user name), when and why |
 | `notification` | The text of each alert, and its delivery state |
 | `canary_run`, `canary_failure` | The token canary's runs and failed expectations (Pro) |
+| `app_state` | A few named values of Canarealm itself. The Pro module keeps the latest time it has seen, the signing time of the newest license key, the newest key fetched by refresh, a signed blocked statement, the serial and result of the last list of blocked licenses (with a hash of the license id), and the time and outcome of the last refresh (Pro) |
 | `undo_run`, `undo_step` | Each undo: who started it (a user name and the sign-in method), when, the change and problem, the writer client, the plan's sentences, and each step's outcome with an HTTP status and a cleaned error (Pro) |
 
 The admin user id and the IP address of an admin event are personal data. Canarealm keeps them so that an
@@ -93,13 +94,21 @@ Canarealm connects only to the addresses you configure:
 | The Telegram Bot API (`canarealm.alerts.telegram.api-url`) and the Slack webhook | when there is an alert to send | Pro |
 | The issuer of Keycloak sign-in (`/token`, `/certs`, `/userinfo`) | only when someone signs in with Keycloak | Pro |
 | Keycloak `<url>/realms/<writer realm>/protocol/openid-connect/token`, as the writer, and `<url>/admin/realms/<realm>/...` with `POST`, `PUT` and `DELETE` | only when an administrator confirms an undo, once per undo | Pro, with the writer configured |
+| The license service, `GET <refresh url>/license/refresh` or `GET <refresh url>/blocked-keys` | once per refresh interval (24 hours by default), only when `canarealm.license.refresh.enabled` is `true` | Pro, off by default |
 
 Inbound, Canarealm listens on one port, 8190, for the web interface and the health endpoints. Keycloak
 never connects to Canarealm.
 
-There is no telemetry, no update check, no license server and no other outbound connection. The web
-pages load only Canarealm's own files, which are inside the image, and the Content Security Policy allows
-nothing else.
+There is no telemetry, no update check and no other outbound connection. The license key is checked
+offline, with public keys built into Canarealm. The web pages load only Canarealm's own files, which are
+inside the image, and the Content Security Policy allows nothing else.
+
+License refresh is off by default. When it is on, Canarealm makes one HTTPS GET to the configured license
+service per interval. It sends only the license id, in the `Authorization` header; in `blocked-list` mode
+it sends nothing that identifies the installation. It never sends Keycloak data, realm names, settings,
+counts or the Canarealm version. The service sees the time and the IP address. Without refresh, an
+installation that never connects keeps Pro until the date in its key. Details are in
+[license.md](license.md#license-refresh-optional-off-by-default).
 
 ## The web interface
 
@@ -138,6 +147,9 @@ What you should do:
   Secret.
 - Back up the data, and protect the backups like the server.
 - Keep the reader's rights to the four `view-*` roles.
+- Keep the license key out of public places, like a password. The license id inside it is what license
+  refresh sends, so whoever has the key can use it and fetch its renewed keys. If a key leaks, ask for a new
+  license id; the old one is then withdrawn.
 - Configure the Undo writer only if you want Canarealm to change the realm, in the master realm, with only
   the three `manage-*` roles of [docs/undo.md](undo.md#the-writer-account), and protect its secret like an
   administrator password.
@@ -197,7 +209,10 @@ source and the closed Pro module. Its GitHub Actions workflow `release.yml` runs
 `v0.1.0` is pushed. The workflow itself is not public, but its identity is in every signature (see
 [Checking a release](#checking-a-release)):
 
-1. The tag must match the version in the repository, and every test and build check must pass.
+1. The tag must match the version in the repository, the release must have at least one production public
+   key for license keys, and every test and build check must pass. The release jar is started once to check
+   that it refuses license keys not signed with the production keys and trusts exactly the production keys
+   of the repository.
 2. The signature of the distroless base image is checked with cosign. The image is built with Jib from
    that base image, pinned by its digest, for `linux/amd64` and `linux/arm64`, and pushed under a
    `candidate-` tag. The same commit gives the same image digest. Development versions and builds with
@@ -207,7 +222,8 @@ source and the closed Pro module. Its GitHub Actions workflow `release.yml` runs
    vulnerabilities without a fix do not stop it; they are in the full report. Accepted exceptions would
    be listed in the build repository (there are none). Syft makes an SPDX SBOM of each
    platform image, and the `linux/amd64` image is started once, read-only, to check that it becomes
-   ready and keeps the Pro features off without a license.
+   ready, refuses license keys not signed with the production keys and keeps the Pro features off without a
+   valid license.
 4. cosign signs the image index and both platform images without a long-lived key ("keyless"): the
    signature is tied to the release workflow's GitHub identity and written to the public Sigstore
    transparency log. Both SBOMs are attested to the images with cosign, and the workflow attests the

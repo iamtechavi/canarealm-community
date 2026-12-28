@@ -191,7 +191,8 @@ app reads what a module supplies through these extension points, all optional:
 | `check.AfterCheck` | `CheckRunner` | nothing runs after a check | the token canary, after a stored change |
 | `core.alert.Notifier` and `alert.OutboxSender` beans | `AlertConfiguration` (channel list and schedule) | e-mail only | Telegram and Slack |
 | `web.security.SignInMethod` | `WebSecurityConfiguration`, `LoginController`, `SettingsController` | the administrator password only | Keycloak sign-in |
-| `web.ProStatus` | the page model, the dashboard, the canary, settings and problem pages | "not in this build" (from `edition.EditionAutoConfiguration`) | the license and the feature list |
+| `web.ProStatusSource` (a `web.ProStatus` per request) | the page model, the dashboard, the canary, settings and problem pages | "not in this build" (from `edition.EditionAutoConfiguration`) | the license status, the "Licensed to" line, the banner, the license details and the feature list, which change while Canarealm runs |
+| `keycloak.KeycloakClock`, `storage.JdbcAppState` | the settings page (Keycloak's clock); the Pro license clock | a note on the settings page when Keycloak's clock is off by more than a minute | the license time rules (see [license.md](license.md#the-clock)) |
 | `web.CanaryOverview`, `web.RulesOverview` | the canary, dashboard and settings pages | placeholders | the canary settings; the Pro rules and limits |
 | `web.undo.UndoDesk`, `web.PageActions`, `web.UndoOverview` | the undo pages, the change and problem pages, the menu and the settings page | no undo pages (404), no actions, no settings rows | Undo: the plan, the live check, the writer and the audit |
 | `core.analysis.FixNotes` | `SnapshotConfiguration` (the `ChangeAnalyzer`) | no note | "it was undone in Canarealm by <user>, undo <id>" for the problems an undo fixes |
@@ -229,6 +230,7 @@ community source has none of them.
 | `guided-undo` | Undo a stored change from the web interface: a checked preview, a confirmation (typed for deletions), targeted admin API steps through a separate writer client, and an audit trail (see [undo.md](undo.md)) |
 | `custom-risk-rules` | Organisation-specific risk rules in addition to the built-in ones |
 | `change-history-export` | Export the change and alert history for audits and compliance reports |
+| `audit-report` | A report for auditors (planned). Business license keys already name it; this version lists it as "Not in this version of Canarealm" |
 | `sso-and-roles` | Sign in to the web interface through Keycloak (OIDC) with a required role (see [web-ui.md](web-ui.md#keycloak-sign-in-pro)); later also separate roles for viewing, accepting and undoing |
 
 ## Configuration flow
@@ -378,7 +380,11 @@ The main technical choices and the reason for each. The details are in the other
   same in both editions, and the module's beans arrive through small extension point types that the app
   defines.
 - **One license gate, inside the Pro module.** Every Pro bean is created behind it, so without the license
-  the Pro beans do not exist at all; the open code never checks a license or uses Pro classes.
+  the Pro beans do not exist at all; the open code never checks a license or uses Pro classes. Which beans
+  exist is decided once at startup by the signed key alone; whether a Pro feature works at a given moment
+  (the end date, the grace period, a withdrawn license) is decided at run time, so a license can end and be
+  renewed without a restart and without losing data. The key format and its check are in a small library
+  of plain Java and Jackson inside the Pro module, see [license.md](license.md).
 - **Failed and error are different outcomes.** A token with a valid signature but missing claims is the
   incident and opens a DANGER problem at once; no token or a bad signature says nothing about the realm,
   so only several errors in a row open a WARNING. A wrong issuer or a clock difference does not stop the

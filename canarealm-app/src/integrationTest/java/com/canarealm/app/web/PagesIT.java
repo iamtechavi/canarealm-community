@@ -11,8 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.canarealm.app.keycloak.KeycloakClock;
 import com.canarealm.core.config.KeycloakTarget;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -46,6 +49,9 @@ class PagesIT {
 
     @Autowired
     private KeycloakTarget target;
+
+    @Autowired
+    private KeycloakClock keycloakClock;
 
     private UiFixtures.Ids ids;
 
@@ -295,6 +301,20 @@ class PagesIT {
     }
 
     @Test
+    void theVersionSectionNamesKeycloaksClockOnlyWhenItIsMoreThanAMinuteOff() throws Exception {
+        try {
+            keycloakClock.observed(KeycloakClock.READER, Instant.now().plus(Duration.ofMinutes(10)).plusSeconds(20));
+            assertThat(html(get("/settings"))).contains("Keycloak clock")
+                    .contains("10 minutes ahead of this computer, seen in the issue time of Keycloak&#39;s tokens");
+            keycloakClock.observed(KeycloakClock.READER, Instant.now().minus(Duration.ofHours(3)));
+            assertThat(html(get("/settings"))).contains("3 hours behind this computer");
+        } finally {
+            keycloakClock.observed(KeycloakClock.READER, Instant.now());
+        }
+        assertThat(html(get("/settings"))).doesNotContain("Keycloak clock");
+    }
+
+    @Test
     void aProblemOfAProRuleWithoutAProModuleSaysItIsNotCheckedAnyMore() throws Exception {
         jdbc.sql("UPDATE problem SET rule_id = 'ssl-not-required' WHERE id = :id").param("id", ids.warning()).update();
 
@@ -329,7 +349,9 @@ class PagesIT {
                     .contains("data-sidebar-toggle aria-controls=\"sidebar\" aria-expanded=\"true\" aria-label=\"Navigation\"")
                     .contains("data-theme-toggle aria-pressed=\"false\" aria-label=\"Dark theme\"")
                     .contains("<form method=\"post\" class=\"signout\" action=\"/logout\">")
-                    .contains("<button type=\"submit\" class=\"icon-btn\" aria-label=\"Sign out\"");
+                    .contains("<button type=\"submit\" class=\"icon-btn\" aria-label=\"Sign out\"")
+                    .doesNotContain("Licensed to").doesNotContain("footer-license")
+                    .doesNotContain("class=\"banner site-banner");
             assertThat(page.indexOf("<header class=\"topbar\">")).as(path).isLessThan(page.indexOf("<nav id=\"sidebar\""));
             assertThat(page.indexOf("<nav id=\"sidebar\"")).as(path).isLessThan(page.indexOf("<main id=\"main\""));
             String sidebar = page.substring(page.indexOf("<nav id=\"sidebar\""), page.indexOf("</nav>", page.indexOf("<nav id=\"sidebar\"")));

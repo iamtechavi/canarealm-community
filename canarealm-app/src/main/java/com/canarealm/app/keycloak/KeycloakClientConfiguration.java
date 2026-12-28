@@ -21,8 +21,14 @@ public class KeycloakClientConfiguration {
     }
 
     @Bean
-    ReaderTokenProvider readerTokenProvider(RestClient.Builder builder, KeycloakTarget target, Clock clock) {
-        return new ReaderTokenProvider(builder.build(), target, clock);
+    KeycloakClock keycloakClock(Clock clock) {
+        return new KeycloakClock(clock);
+    }
+
+    @Bean
+    ReaderTokenProvider readerTokenProvider(RestClient.Builder builder, KeycloakTarget target, Clock clock,
+            KeycloakClock keycloakClock) {
+        return new ReaderTokenProvider(builder.build(), target, clock, keycloakClock);
     }
 
     @Bean

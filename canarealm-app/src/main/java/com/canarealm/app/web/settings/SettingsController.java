@@ -7,11 +7,13 @@ import com.canarealm.app.alert.AlertProperties;
 import com.canarealm.app.check.ProblemProperties;
 import com.canarealm.app.check.RiskRules;
 import com.canarealm.app.check.SchedulerProperties;
+import com.canarealm.app.keycloak.KeycloakClock;
 import com.canarealm.app.web.CanaryOverview;
 import com.canarealm.app.web.Channels;
 import com.canarealm.app.web.Formats;
 import com.canarealm.app.web.Masking;
 import com.canarealm.app.web.ProStatus;
+import com.canarealm.app.web.ProStatusSource;
 import com.canarealm.app.web.RulesOverview;
 import com.canarealm.app.web.UiProperties;
 import com.canarealm.app.web.UndoOverview;
@@ -20,10 +22,12 @@ import com.canarealm.app.web.security.SignInMethod;
 import com.canarealm.core.CanarealmVersion;
 import com.canarealm.core.config.KeycloakTarget;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.env.Environment;
@@ -40,7 +44,8 @@ public class SettingsController {
     private final AlertProperties alerts;
     private final AlertChannels channels;
     private final UiProperties ui;
-    private final ProStatus pro;
+    private final ProStatusSource proSource;
+    private final ObjectProvider<KeycloakClock> keycloakClock;
     private final ObjectProvider<CanaryOverview> canary;
     private final ObjectProvider<RulesOverview> rules;
     private final ObjectProvider<UndoOverview> undo;
@@ -51,18 +56,19 @@ public class SettingsController {
     private final Formats formats;
 
     public SettingsController(KeycloakTarget target, SchedulerProperties scheduler, ProblemProperties problems,
-            AlertProperties alerts, AlertChannels channels, UiProperties ui, ProStatus pro,
+            AlertProperties alerts, AlertChannels channels, UiProperties ui, ProStatusSource pro,
             ObjectProvider<CanaryOverview> canary, ObjectProvider<RulesOverview> rules, RiskRules riskRules,
             ObjectProvider<AdminAccount> account, ObjectProvider<SignInMethod> signIn, Environment environment,
-            Clock clock, ObjectProvider<UndoOverview> undo) {
+            Clock clock, ObjectProvider<UndoOverview> undo, ObjectProvider<KeycloakClock> keycloakClock) {
         this.undo = undo;
+        this.keycloakClock = keycloakClock;
         this.target = target;
         this.scheduler = scheduler;
         this.problems = problems;
         this.alerts = alerts;
         this.channels = channels;
         this.ui = ui;
-        this.pro = pro;
+        this.proSource = pro;
         this.canary = canary;
         this.rules = rules;
         this.riskRules = riskRules;
@@ -72,10 +78,12 @@ public class SettingsController {
         this.formats = new Formats(clock);
     }
 
-    static final List<Map.Entry<String, String>> FREE_RULES = List.of(
+    public static final List<Map.Entry<String, String>> FREE_RULES = List.of(
             Map.entry("scope-mapping", "Roles added to client scope mappings"),
             Map.entry("default-scope-removed", "Default client scopes removed"),
             Map.entry("protocol-mapper", "Protocol mappers deleted or changed"));
+
+    static final Duration CLOCK_NOTE = Duration.ofMinutes(1);
 
     static final String CANARY_SECRET_NOT_SET = "Not set (only needed for the Pro token canary)";
 
@@ -91,17 +99,23 @@ public class SettingsController {
 
     @GetMapping("/settings")
     String settings(Model model) {
-        List<Section> sections = new ArrayList<>(List.of(keycloak(), checks(), storage(), alerts(), canary(), rules(),
-                accepted(), signIn()));
+        ProStatus status = proSource.current();
+        List<Section> sections = sections(status);
+        model.addAttribute("sections", sections);
+        model.addAttribute("title", "Settings");
+        return "settings";
+    }
+
+    private List<Section> sections(ProStatus pro) {
+        List<Section> sections = new ArrayList<>(List.of(keycloak(), checks(), storage(), alerts(pro), canary(pro),
+                rules(pro), accepted(), signIn(pro)));
         UndoOverview overview = undo.getIfAvailable();
         if (pro.on(ProStatus.GUIDED_UNDO) && overview != null) {
             sections.add(undo(overview));
         }
-        sections.add(license());
+        sections.add(license(pro));
         sections.add(version());
-        model.addAttribute("sections", sections);
-        model.addAttribute("title", "Settings");
-        return "settings";
+        return sections;
     }
 
     private Section keycloak() {
@@ -134,7 +148,7 @@ public class SettingsController {
                         : "spring.datasource.url")));
     }
 
-    private Section alerts() {
+    private Section alerts(ProStatus pro) {
         List<Row> rows = new ArrayList<>();
         List<Channels.Channel> list = Channels.of(channels, pro);
         AlertProperties.Mail mail = alerts.mail();
@@ -149,14 +163,14 @@ public class SettingsController {
             rows.add(row("SMTP login", environment.getProperty("spring.mail.username", "").isBlank() ? "None"
                     : Masking.HIDDEN, "spring.mail.username"));
         }
-        rows.add(proBadge("Telegram", list.get(1).state(), "canarealm.alerts.telegram.enabled", list.get(1).style()));
+        rows.add(proBadge(pro, "Telegram", list.get(1).state(), "canarealm.alerts.telegram.enabled", list.get(1).style()));
         if (list.get(1).on()) {
             rows.add(row("Telegram chat", Masking.chatId(environment.getProperty("canarealm.alerts.telegram.chat-id")),
                     "canarealm.alerts.telegram.chat-id"));
             rows.add(row("Telegram bot token", Masking.secret(environment.getProperty("canarealm.alerts.telegram.bot-token")),
                     "canarealm.alerts.telegram.bot-token"));
         }
-        rows.add(proBadge("Slack", list.get(2).state(), "canarealm.alerts.slack.enabled", list.get(2).style()));
+        rows.add(proBadge(pro, "Slack", list.get(2).state(), "canarealm.alerts.slack.enabled", list.get(2).style()));
         if (list.get(2).on()) {
             rows.add(row("Slack webhook", Masking.host(environment.getProperty("canarealm.alerts.slack.webhook-url")),
                     "canarealm.alerts.slack.webhook-url"));
@@ -171,11 +185,11 @@ public class SettingsController {
         return new Section("alerts", "Alerts", rows);
     }
 
-    private Section canary() {
+    private Section canary(ProStatus pro) {
         List<Row> rows = new ArrayList<>();
         CanaryOverview overview = canary.getIfAvailable();
         if (!pro.on(ProStatus.TOKEN_CANARY) || overview == null) {
-            rows.add(proBadge("Token canary", pro.offBadge(), "canarealm.canary.enabled", "outline"));
+            rows.add(proBadge(pro, "Token canary", pro.offBadge(), "canarealm.canary.enabled", "outline"));
         } else {
             rows.add(badge("Token canary", overview.enabled() ? "On" : "Off", "canarealm.canary.enabled",
                     overview.enabled() ? "ok" : "neutral"));
@@ -189,7 +203,7 @@ public class SettingsController {
         return new Section("canary", "Token canary", rows);
     }
 
-    private Section rules() {
+    private Section rules(ProStatus pro) {
         List<Row> rows = new ArrayList<>();
         for (Map.Entry<String, String> rule : FREE_RULES) {
             boolean on = riskRules.loaded(rule.getKey());
@@ -232,7 +246,7 @@ public class SettingsController {
                 "canarealm.problems.accepted")));
     }
 
-    private Section signIn() {
+    private Section signIn(ProStatus pro) {
         List<Row> rows = new ArrayList<>();
         AdminAccount admin = account.getIfAvailable();
         rows.add(row("Administrator username", ui.admin().username(), "canarealm.ui.admin.username"));
@@ -258,7 +272,7 @@ public class SettingsController {
         rows.add(row("Longest session", formats.exact(ui.session().maxLifetime()), "canarealm.ui.session.max-lifetime"));
         boolean on = signIn.orderedStream().findAny().isPresent();
         if (!pro.on(ProStatus.SSO_AND_ROLES)) {
-            rows.add(proBadge("Keycloak sign-in", pro.offBadge(), "canarealm.ui.oidc.enabled", "outline"));
+            rows.add(proBadge(pro, "Keycloak sign-in", pro.offBadge(), "canarealm.ui.oidc.enabled", "outline"));
         } else {
             rows.add(badge("Keycloak sign-in", on ? "On" : "Off", "canarealm.ui.oidc.enabled", on ? "ok" : "neutral"));
         }
@@ -275,11 +289,14 @@ public class SettingsController {
         return new Section("sign-in", "Sign-in", rows);
     }
 
-    private Section license() {
+    private Section license(ProStatus pro) {
         List<Row> rows = new ArrayList<>();
-        String style = pro.warning().isBlank() ? null : "warning";
+        String style = pro.notice().present() && !"info".equals(pro.notice().level()) ? pro.notice().level() : null;
         rows.add(pro.installed() ? new Row("Status", pro.license(), "canarealm.license.key",
                 variable("canarealm.license.key"), style) : new Row("Status", pro.license(), "", "", style));
+        for (ProStatus.Detail detail : pro.details()) {
+            rows.add(new Row(detail.name(), detail.value(), "", "", detail.style()));
+        }
         for (ProStatus.Feature feature : pro.features()) {
             rows.add(new Row(capitalized(feature.name()) + " (" + feature.key() + ")", feature.on() ? "On" : "Off", "",
                     "", feature.on() ? "ok" : "neutral"));
@@ -290,10 +307,28 @@ public class SettingsController {
     private Section version() {
         String commit = environment.getProperty("git.commit.id.abbrev", "");
         String time = environment.getProperty("git.commit.time", "");
-        return new Section("version", "Version", List.of(
+        List<Row> rows = new ArrayList<>(List.of(
                 row("Canarealm", CanarealmVersion.version(), ""),
                 row("Commit", commit.isEmpty() ? "unknown" : commit + (time.isEmpty() ? "" : " (" + time + ")"), ""),
                 row("Java", Runtime.version().toString(), "")));
+        KeycloakClock clock = keycloakClock.getIfAvailable();
+        Optional<Duration> offset = clock == null ? Optional.empty() : clock.offset();
+        if (offset.isPresent() && offset.get().abs().compareTo(CLOCK_NOTE) > 0) {
+            rows.add(new Row("Keycloak clock", formats.exact(rounded(offset.get().abs())) + (offset.get().isNegative()
+                    ? " behind" : " ahead of") + " this computer, seen in the issue time of Keycloak's tokens", "", "",
+                    "warning"));
+        }
+        return new Section("version", "Version", rows);
+    }
+
+    static Duration rounded(Duration duration) {
+        if (duration.toDays() >= 2) {
+            return Duration.ofDays(duration.toDays());
+        }
+        if (duration.toHours() >= 2) {
+            return Duration.ofHours(duration.toHours());
+        }
+        return Duration.ofMinutes(Math.max(1, duration.toMinutes()));
     }
 
     private static Row row(String setting, String value, String property) {
@@ -304,7 +339,7 @@ public class SettingsController {
         return new Row(setting, value, property, variable(property), style);
     }
 
-    private Row proBadge(String setting, String value, String property, String style) {
+    private static Row proBadge(ProStatus pro, String setting, String value, String property, String style) {
         return pro.installed() ? badge(setting, value, property, style) : new Row(setting, value, "", "", style);
     }
 

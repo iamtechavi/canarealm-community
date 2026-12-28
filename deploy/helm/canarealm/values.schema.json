@@ -86,7 +86,7 @@
         "existingSecret": {
           "type": "string",
           "minLength": 1,
-          "description": "Name of a Secret in the release namespace with the keys reader-client-secret and admin-password, and optionally canary-client-secret, mail-password, database-password, oidc-client-secret, telegram-bot-token and slack-webhook-url"
+          "description": "Name of a Secret in the release namespace with the keys reader-client-secret and admin-password, and optionally canary-client-secret, mail-password, database-password, oidc-client-secret, telegram-bot-token, slack-webhook-url and license-key"
         }
       }
     },

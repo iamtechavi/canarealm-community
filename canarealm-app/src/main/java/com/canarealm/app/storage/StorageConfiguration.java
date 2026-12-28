@@ -42,4 +42,9 @@ public class StorageConfiguration {
     JdbcNotificationOutbox notificationOutbox(JdbcClient jdbc) {
         return new JdbcNotificationOutbox(jdbc);
     }
+
+    @Bean
+    JdbcAppState appState(JdbcClient jdbc) {
+        return new JdbcAppState(jdbc);
+    }
 }

@@ -3,6 +3,7 @@
 package com.canarealm.app.edition;
 
 import com.canarealm.app.web.ProStatus;
+import com.canarealm.app.web.ProStatusSource;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,13 +26,14 @@ public class EditionAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    ProStatus proStatus() {
-        return ProStatus.notInThisBuild();
+    ProStatusSource proStatusSource() {
+        ProStatus status = ProStatus.notInThisBuild();
+        return () -> status;
     }
 
     @Bean
-    ApplicationListener<ApplicationReadyEvent> editionStartupLog(ProStatus pro, Environment environment) {
-        return event -> logStartup(pro, environment);
+    ApplicationListener<ApplicationReadyEvent> editionStartupLog(ProStatusSource pro, Environment environment) {
+        return event -> logStartup(pro.current(), environment);
     }
 
     static void logStartup(ProStatus pro, Environment environment) {

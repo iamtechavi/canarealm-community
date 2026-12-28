@@ -113,20 +113,38 @@ class JdbcSnapshotStorePostgresIT {
     @Autowired
     private JdbcUndoStore undoStore;
 
+    @Autowired
+    private JdbcAppState appState;
+
     @Test
     void flywayCreatesTheSchemaOnPostgres() throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
             assertThat(connection.getMetaData().getDatabaseProductName()).isEqualTo("PostgreSQL");
         }
         MigrationInfo current = flyway.info().current();
-        assertThat(current.getVersion().getVersion()).isEqualTo("5");
-        assertThat(flyway.info().applied()).hasSize(5);
+        assertThat(current.getVersion().getVersion()).isEqualTo("6");
+        assertThat(flyway.info().applied()).hasSize(6);
         assertThat(current.getState().isApplied()).isTrue();
         assertThat(jdbc.sql("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'")
                 .query(String.class).list())
                 .contains("realm", "snapshot", "change", "check_run", "flyway_schema_history", "snapshot_resource",
                         "change_item", "change_event", "change_item_event", "problem", "problem_change_item", "notification",
-                        "canary_run", "canary_failure", "undo_run", "undo_step");
+                        "canary_run", "canary_failure", "undo_run", "undo_step", "app_state");
+    }
+
+    @Test
+    void appStateRaisesTimesOnlyForwardOnPostgres() {
+        Instant at = Instant.parse("2027-01-20T12:00:00Z");
+
+        assertThat(appState.raiseTime("pg.time", at, at)).isTrue();
+        assertThat(appState.raiseTime("pg.time", at.minusSeconds(60), at)).isFalse();
+        assertThat(appState.raiseTime("pg.time", at.plusSeconds(60), at)).isTrue();
+        appState.write("pg.text", "value", null, at);
+        appState.write("pg.text", "newer", at, at.plusSeconds(1));
+
+        assertThat(appState.read("pg.time").orElseThrow().time()).isEqualTo(at.plusSeconds(60));
+        assertThat(appState.read("pg.text").orElseThrow().text()).isEqualTo("newer");
+        assertThat(appState.read("pg.text").orElseThrow().updatedAt()).isEqualTo(at.plusSeconds(1));
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.canarealm.app.storage.UiRows.CanaryRun;
 import com.canarealm.app.storage.UiRows.Problem;
 import com.canarealm.app.web.CanaryOverview;
 import com.canarealm.app.web.ProStatus;
+import com.canarealm.app.web.ProStatusSource;
 import com.canarealm.core.config.KeycloakTarget;
 import java.util.List;
 import java.util.Optional;
@@ -22,10 +23,10 @@ public class CanaryController {
 
     private final JdbcUiQueries queries;
     private final KeycloakTarget target;
-    private final ProStatus pro;
+    private final ProStatusSource pro;
     private final ObjectProvider<CanaryOverview> overview;
 
-    public CanaryController(JdbcUiQueries queries, KeycloakTarget target, ProStatus pro,
+    public CanaryController(JdbcUiQueries queries, KeycloakTarget target, ProStatusSource pro,
             ObjectProvider<CanaryOverview> overview) {
         this.queries = queries;
         this.target = target;
@@ -41,9 +42,10 @@ public class CanaryController {
     String canary(Model model) {
         model.addAttribute("title", "Token canary");
         CanaryOverview settings = overview.getIfAvailable();
-        if (!pro.on(ProStatus.TOKEN_CANARY) || settings == null) {
+        ProStatus status = pro.current();
+        if (!status.on(ProStatus.TOKEN_CANARY) || settings == null) {
             model.addAttribute("feature", "canary");
-            model.addAttribute("pro", pro);
+            model.addAttribute("pro", status);
             return "pro-feature";
         }
         Optional<Long> realm = queries.realmId(target.url(), target.realm());

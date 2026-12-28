@@ -17,8 +17,9 @@
     <div class="pro-text">
       <p>The token canary is a Canarealm Pro feature. It logs in to Keycloak as a test client every few minutes and right after every change, and checks that the token still has the roles, audiences and claims your applications need. It finds broken tokens even when the cause is not in the realm settings.</p>
       <th:block th:if="${pro.installed()}">
-        <p>This installation has no Canarealm Pro license, so the canary is off. Snapshots, changes, the free risk rules, problems and e-mail alerts work without a license.</p>
-        <p>To use it, add a Canarealm Pro license and restart Canarealm. How to set up the canary client is in the documentation (docs/canary.md).</p>
+        <p th:text="${'The canary is off: ' + pro.offReason()}">The canary is off: Needs a Canarealm Pro license.</p>
+        <p>Snapshots, changes, the free risk rules, problems and e-mail alerts work without a license, and the canary's earlier runs are kept.</p>
+        <p>To use it, add or renew a Canarealm Pro license key that includes the canary. How to set up the canary client is in the documentation (docs/canary.md).</p>
       </th:block>
       <th:block th:unless="${pro.installed()}">
         <p>This build of Canarealm has no Pro module, so the canary is not part of it. Snapshots, changes, the free risk rules, problems and e-mail alerts are all here.</p>

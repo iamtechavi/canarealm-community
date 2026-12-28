@@ -401,8 +401,9 @@ only without a risk judgement. They follow the same rules as the free ones:
 - **A fix and a new risk in one change.** When one change takes back the risky value of an open problem and
   makes a new one on the same subject (a wildcard URI replaced by another wildcard, one admin role swapped
   for another), the old problem is fixed and a new problem opens for the new value.
-- **Without a license later.** Problems of a Pro rule stay open when the license is gone, because no code
-  checks them any more. The problem page says so; accept them once you have checked the realm.
+- **Without a license later.** Problems of a Pro rule stay open when the license is gone, has ended or was
+  withdrawn, because nothing checks them any more. The problem page says so. After a renewal they are
+  checked again at the next change in the realm; without one, accept them once you have checked the realm.
 
 ### `wildcard-redirect-uri`
 
@@ -778,7 +779,8 @@ indexes. How to look at the rows is in [configuration.md](configuration.md#looki
   directly to a user, a group or a service account changes no snapshot (see
   [`admin-role-granted`](#admin-role-granted)).
 - **The Pro rules are fixed at startup.** A license added or removed, or a changed lifetime limit, takes
-  effect after a restart.
+  effect after a restart. The end of a license and its renewal take effect without one (see
+  [license.md](license.md#before-the-end-grace-and-after-the-end)).
 - **"Who" is a best match, not a proof.** Admin events must be on in the realm, and they expire after
   `adminEventsExpiration` seconds when that realm attribute is set. A change made while a check was reading
   can show up in either snapshot, and an event in the 30-second margin can belong to the previous change.

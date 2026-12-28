@@ -416,6 +416,16 @@ canary)"), an e-mail address keeps its first letter and its domain (`s•••@
 characters, a webhook its host, and a database its host, port and name only. Each row names its property
 and environment variable.
 
+With a Pro license key, the license section shows the status (for example "Active until 2027-01-24 (Pro,
+monthly)" or "Ends on 2027-01-24; a renewal brings a new key"), who the license is for, the plan, the number of Keycloak
+instances, the valid-until and grace-until dates, the start of the term, when the key was signed, the first
+eight characters of the license id, the signing key, where the key came from, the refresh setting with its
+last result, the time used for the license and, for a withdrawn license, when and why (see [license.md](license.md#where-you-see-the-license)). While the license is active, the footer of
+every page says who it is licensed to, for example `Licensed to Example GmbH · Pro · valid until 2027-01-24 ·
+for 1 Keycloak instance`. Before the end date, during grace, after the end and after a withdrawal a banner
+on every page says what is going on. The version section names Keycloak's clock when it is more than a
+minute ahead of or behind this computer.
+
 ### Third-party licenses `/licenses`
 
 The third-party files of the pages with their licenses: htmx 2.0.11 (Zero-Clause BSD), the Geist and

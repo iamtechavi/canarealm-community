@@ -111,6 +111,7 @@ spec:
             {{- include "canarealm.secretEnv" (dict "name" "CANAREALM_UI_OIDC_CLIENTSECRET" "secret" .Values.secrets.existingSecret "key" "oidc-client-secret" "optional" true) | nindent 12 }}
             {{- include "canarealm.secretEnv" (dict "name" "CANAREALM_ALERTS_TELEGRAM_BOTTOKEN" "secret" .Values.secrets.existingSecret "key" "telegram-bot-token" "optional" true) | nindent 12 }}
             {{- include "canarealm.secretEnv" (dict "name" "CANAREALM_ALERTS_SLACK_WEBHOOKURL" "secret" .Values.secrets.existingSecret "key" "slack-webhook-url" "optional" true) | nindent 12 }}
+            {{- include "canarealm.secretEnv" (dict "name" "CANAREALM_LICENSE_KEY" "secret" .Values.secrets.existingSecret "key" "license-key" "optional" true) | nindent 12 }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

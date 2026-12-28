@@ -52,6 +52,7 @@ From highest to lowest priority:
 | `canarealm.canary.*` | `CANAREALM_CANARY_*` | on with a Pro license | The token canary, see [Token canary](#token-canary) |
 | `canarealm.rules.*` | `CANAREALM_RULES_*` | the limits below | Limits of the Pro risk rules, see [Risk rules](#risk-rules) |
 | `canarealm.undo.*` | `CANAREALM_UNDO_*` | on with a Pro license, no writer | The Pro guided undo and its writer account, see [Undo](#undo) |
+| `canarealm.license.*` | `CANAREALM_LICENSE_*` | no key, refresh off | The Pro license key and the optional license refresh, see [License](#license) |
 | `canarealm.problems.accepted` | `CANAREALM_PROBLEMS_ACCEPTED` | empty | Problems to close as accepted, see [Accepting a problem](#accepting-a-problem) |
 
 The canary client in `canarealm.keycloak.canary.*` is the client the token canary logs in with. Its
@@ -299,6 +300,26 @@ canarealm.undo.writer.client-id is set, but guided undo (guided-undo) needs a Ca
 
 The rest of Canarealm (snapshots, change items, the free rules, problems, e-mail alerts and the web
 interface with the administrator password) works the same with and without a license.
+
+## License
+
+The license key and the optional license refresh. How keys work, what Canarealm checks offline, the
+warnings, the grace period, the clock rules and exactly what refresh sends are in
+[license.md](license.md).
+
+| Property | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `canarealm.license.key` | `CANAREALM_LICENSE_KEY` | empty | The Canarealm Pro license key, `CRL1.…`. Spaces and line breaks are ignored. Never printed |
+| `canarealm.license.file` | `CANAREALM_LICENSE_FILE` | empty | A file that holds the key instead, for example a mounted secret; at most 8 KiB, read again within a minute when it changes. Set this or the key, not both |
+| `canarealm.license.refresh.enabled` | `CANAREALM_LICENSE_REFRESH_ENABLED` | `false` | Fetch a newer key or a signed blocked statement from the license service |
+| `canarealm.license.refresh.url` | `CANAREALM_LICENSE_REFRESH_URL` | empty | Base URL of the license service; `https`, or `http` for `localhost` only |
+| `canarealm.license.refresh.mode` | `CANAREALM_LICENSE_REFRESH_MODE` | `newest-key` | `newest-key` (sends the license id) or `blocked-list` (sends no id) |
+| `canarealm.license.refresh.interval` | `CANAREALM_LICENSE_REFRESH_INTERVAL` | `PT24H` | Time between requests, `PT1H` to `P7D` |
+| `canarealm.license.refresh.initial-delay` | `CANAREALM_LICENSE_REFRESH_INITIALDELAY` | `PT10M` | Time from startup to the first request, `PT10S` to `PT24H` |
+| `canarealm.license.refresh.timeout` | `CANAREALM_LICENSE_REFRESH_TIMEOUT` | `PT10S` | Connect and answer timeout, `PT1S` to `PT60S` |
+
+A license problem never stops the start: a key that is not valid, both settings at once, an unreadable
+file or a wrong refresh setting leave the Pro features off (or refresh off) with a clear log line.
 
 A build from the community source has no Pro module. It ignores the Pro settings and says so once at
 startup, for each Pro switch that is on:

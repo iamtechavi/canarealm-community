@@ -19,6 +19,7 @@ public final class H2TestDatabase implements AutoCloseable {
     private final JdbcNotificationOutbox outbox;
     private final JdbcCanaryStore canaryStore;
     private final JdbcUndoStore undoStore;
+    private final JdbcAppState appState;
     private final TransactionTemplate transactions;
 
     public H2TestDatabase() {
@@ -32,6 +33,11 @@ public final class H2TestDatabase implements AutoCloseable {
         outbox = new JdbcNotificationOutbox(jdbc);
         canaryStore = new JdbcCanaryStore(jdbc, transactions, store, analysisStore);
         undoStore = new JdbcUndoStore(jdbc, transactions);
+        appState = new JdbcAppState(jdbc);
+    }
+
+    public JdbcAppState appState() {
+        return appState;
     }
 
     public JdbcUndoStore undoStore() {

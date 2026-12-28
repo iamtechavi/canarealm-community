@@ -17,20 +17,29 @@ public class KeycloakCanaryTokenSource implements CanaryTokenSource {
     private final ClientCredentialsLogin login;
     private final URI serverUrl;
     private final ClientCredentials canary;
+    private final KeycloakClock keycloakClock;
 
     public KeycloakCanaryTokenSource(RestClient http, KeycloakTarget target) {
+        this(http, target, null);
+    }
+
+    public KeycloakCanaryTokenSource(RestClient http, KeycloakTarget target, KeycloakClock keycloakClock) {
         if (!target.canary().hasSecret()) {
             throw new IllegalArgumentException("canarealm.keycloak.canary.client-secret is not set");
         }
         this.login = new ClientCredentialsLogin(http, target);
         this.serverUrl = target.url();
         this.canary = target.canary();
+        this.keycloakClock = keycloakClock;
     }
 
     @Override
     public IssuedToken issue() {
         try {
             ClientCredentialsLogin.TokenAnswer answer = login.login(canary);
+            if (keycloakClock != null) {
+                keycloakClock.observedToken(KeycloakClock.CANARY, answer.accessToken());
+            }
             return new IssuedToken(answer.accessToken(), answer.expiresIn());
         } catch (ClientCredentialsLogin.LoginFailure e) {
             throw failure(e);

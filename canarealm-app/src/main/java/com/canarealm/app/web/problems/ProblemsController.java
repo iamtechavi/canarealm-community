@@ -16,7 +16,9 @@ import com.canarealm.app.web.Formats;
 import com.canarealm.app.web.PageActions;
 import com.canarealm.app.web.Pages;
 import com.canarealm.app.web.ProStatus;
+import com.canarealm.app.web.ProStatusSource;
 import com.canarealm.app.web.security.SignedInUser;
+import com.canarealm.app.web.settings.SettingsController;
 import com.canarealm.app.web.undo.UndoController;
 import com.canarealm.core.config.KeycloakTarget;
 import jakarta.servlet.http.HttpServletResponse;
@@ -53,13 +55,13 @@ public class ProblemsController {
     private final KeycloakTarget target;
     private final AlertProperties alerts;
     private final RiskRules rules;
-    private final ProStatus pro;
+    private final ProStatusSource pro;
     private final Formats formats;
     private final JdbcUndoStore undo;
     private final ObjectProvider<PageActions> actions;
 
     public ProblemsController(JdbcUiQueries queries, JdbcAnalysisStore analysis, KeycloakTarget target,
-            AlertProperties alerts, RiskRules rules, ProStatus pro, Clock clock, JdbcUndoStore undo,
+            AlertProperties alerts, RiskRules rules, ProStatusSource pro, Clock clock, JdbcUndoStore undo,
             ObjectProvider<PageActions> actions) {
         this.undo = undo;
         this.actions = actions;
@@ -110,8 +112,11 @@ public class ProblemsController {
         }
         model.addAttribute("detail", detail.get());
         Problem shown = detail.get().problem();
-        model.addAttribute("ruleOff", shown.open() && !shown.canary() && !rules.loaded(shown.ruleId()));
-        model.addAttribute("ruleOffReason", pro.installed() ? "the Pro risk rules need a Canarealm Pro license"
+        ProStatus status = pro.current();
+        boolean paused = status.installed() && !status.on(ProStatus.PRO_RULES)
+                && SettingsController.FREE_RULES.stream().noneMatch(rule -> rule.getKey().equals(shown.ruleId()));
+        model.addAttribute("ruleOff", shown.open() && !shown.canary() && (paused || !rules.loaded(shown.ruleId())));
+        model.addAttribute("ruleOffReason", status.installed() ? "the Pro risk rules need an active Canarealm Pro license"
                 : "the Pro risk rules are not part of this build");
         model.addAttribute("history", history(detail.get()));
         PageActions pageActions = actions.getIfAvailable();

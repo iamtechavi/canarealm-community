@@ -723,6 +723,19 @@ a.wordmark:hover {
   border-top: 1px dashed var(--border);
 }
 
+.site-footer .footer-license {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 0;
+  color: var(--text);
+}
+
+.site-footer .footer-license .pi {
+  color: var(--primary);
+}
+
 .site-footer code {
   padding: 0;
   background: none;

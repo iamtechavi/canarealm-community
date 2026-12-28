@@ -14,4 +14,8 @@ public interface SignInMethod {
     AuthenticationProvider authenticationProvider();
 
     void configure(HttpSecurity http) throws Exception;
+
+    default boolean available() {
+        return true;
+    }
 }
