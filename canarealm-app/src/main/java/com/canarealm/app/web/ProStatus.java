@@ -13,6 +13,7 @@ public record ProStatus(boolean installed, String license, String licensedTo, No
     public static final String SSO_AND_ROLES = "sso-and-roles";
     public static final String PRO_RULES = "pro-rules";
     public static final String GUIDED_UNDO = "guided-undo";
+    public static final String ALL_REALMS = "all-realms";
 
     public record Feature(String key, String name, boolean on) {
     }

@@ -1,0 +1,24 @@
+# LAB ONLY secrets
+canarealm:
+  keycloak:
+    realms:
+      - partners
+    exclude-realms:
+      - master
+      - staff
+    reader:
+      realm: master
+      client-secret: canarealm-master-reader-lab-secret
+  canary:
+    realms:
+      - realm: partners
+        client-id: canarealm-canary
+        client-secret: canarealm-partners-canary-lab-secret
+        expect:
+          realm-roles:
+            - canarealm-canary-role
+          client-roles:
+            - client: partner-api
+              role: invoices:read
+          audience:
+            - partner-api

@@ -245,6 +245,10 @@ CANAREALM_KEYCLOAK_REALM=my-realm
 CANAREALM_KEYCLOAK_READER_CLIENTSECRET=<the reader client secret from step 1>
 ```
 
+This watches one realm, which is all Canarealm Free does. To watch several realms of the same Keycloak
+with Canarealm Pro, add `CANAREALM_KEYCLOAK_REALMS` and a reader in the master realm; see
+[realms.md](realms.md).
+
 `CANAREALM_KEYCLOAK_URL` is the base URL of Keycloak, as the container reaches it:
 
 - The address in front of `/realms/...` in your Keycloak URLs, for example `https://sso.example.com`. Keep
@@ -264,6 +268,8 @@ All lines of the file:
 | `CANAREALM_KEYCLOAK_REALM` | required | The name of the watched realm |
 | `CANAREALM_KEYCLOAK_READER_CLIENTID` | `canarealm-reader` | The Client ID of the reader |
 | `CANAREALM_KEYCLOAK_READER_CLIENTSECRET` | required | Its client secret |
+| `CANAREALM_KEYCLOAK_REALMS` | empty | More realms to watch, separated by commas. Canarealm Pro only, see [realms.md](realms.md) |
+| `CANAREALM_KEYCLOAK_READER_REALM` | empty | The realm of the reader client. Empty: the watched realm. `master` for one reader of several realms |
 | `CANAREALM_KEYCLOAK_CHECKINTERVAL` | `5m` | Time between two checks, for example `5m` or `30s`; at least 10 seconds |
 | `CANAREALM_UI_ADMIN_USERNAME` | `admin` | The user name for the web interface |
 | `CANAREALM_UI_ADMIN_PASSWORD` | empty | The bcrypt hash of its password, see step 4. Empty: a new random password at every start, written to the log once |
@@ -343,7 +349,7 @@ Risk rules on: scope-mapping, default-scope-removed, protocol-mapper
 The administrator 'admin' signs in with the configured bcrypt password
 Canarealm 0.1.0 configured for realm 'my-realm' at https://sso.example.com (reader client 'canarealm-reader', check interval PT5M)
 License keys trusted by this build: prod-2027a, prod-2027b
-Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo)
+Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo), watching all realms (all-realms)
 Check 1 of realm 'my-realm': changed, first snapshot 1 (hash 3f64b95d16ec), 747 ms
 ```
 

@@ -30,6 +30,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -46,17 +47,37 @@ public final class RealmCollector implements SnapshotSource {
 
     private final KeycloakAdminApi api;
     private final int pageSize;
+    private final Function<String, String> roleText;
+    private final String guide;
 
     public RealmCollector(KeycloakAdminApi api) {
         this(api, DEFAULT_PAGE_SIZE);
     }
 
     public RealmCollector(KeycloakAdminApi api, int pageSize) {
+        this(api, pageSize, RealmCollector::realmManagementRole);
+    }
+
+    public RealmCollector(KeycloakAdminApi api, int pageSize, Function<String, String> roleText) {
+        this(api, pageSize, roleText, "docs/reader-permissions.md");
+    }
+
+    public RealmCollector(KeycloakAdminApi api, int pageSize, Function<String, String> roleText, String guide) {
         if (pageSize < 1) {
             throw new IllegalArgumentException("pageSize must be at least 1");
         }
         this.api = api;
         this.pageSize = pageSize;
+        this.roleText = roleText;
+        this.guide = guide;
+    }
+
+    public static String realmManagementRole(String role) {
+        return "the realm-management role " + role;
+    }
+
+    public static Function<String, String> masterRealmRole(String realm) {
+        return role -> "the role " + role + " of client '" + realm + "-realm' in realm master";
     }
 
     @Override
@@ -92,8 +113,8 @@ public final class RealmCollector implements SnapshotSource {
         }
         if (!realm.has("accessTokenLifespan")) {
             throw new IncompleteRealmReadException(request + " returned only " + realm.size()
-                    + " fields instead of the full realm settings: the reader client needs the realm-management"
-                    + " role view-realm (see docs/reader-permissions.md)");
+                    + " fields instead of the full realm settings: the reader client needs " + roleText.apply("view-realm")
+                    + " (see " + guide + ")");
         }
         return (ObjectNode) realm;
     }
@@ -245,13 +266,12 @@ public final class RealmCollector implements SnapshotSource {
         return (ObjectNode) response;
     }
 
-    private static <T extends JsonNode> T required(String what, String role, Supplier<T> read) {
+    private <T extends JsonNode> T required(String what, String role, Supplier<T> read) {
         try {
             return read.get();
         } catch (KeycloakAccessDeniedException e) {
             throw new KeycloakApiException("cannot read the " + what + ": " + e.getMessage()
-                    + ". The reader client needs the realm-management role " + role
-                    + " (see docs/reader-permissions.md)", e);
+                    + ". The reader client needs " + roleText.apply(role) + " (see " + guide + ")", e);
         }
     }
 

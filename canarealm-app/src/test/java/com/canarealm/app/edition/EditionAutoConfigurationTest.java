@@ -4,9 +4,24 @@ package com.canarealm.app.edition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.canarealm.app.check.CheckRunner;
+import com.canarealm.app.check.FirstRealm;
+import com.canarealm.app.check.FirstRealmChecks;
+import com.canarealm.app.check.RealmChecks;
+import com.canarealm.app.check.RealmWatch;
+import com.canarealm.app.check.WatchedRealms;
+import com.canarealm.app.config.KeycloakProperties;
+import com.canarealm.app.realms.RealmAllowance;
+import com.canarealm.app.realms.RealmSettings;
+import com.canarealm.app.realms.RealmStates;
 import com.canarealm.app.web.ProStatus;
 import com.canarealm.app.web.ProStatusSource;
+import com.canarealm.core.config.KeycloakTarget;
+import java.net.URI;
+import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -20,8 +35,19 @@ import org.springframework.mock.env.MockEnvironment;
 @ExtendWith(OutputCaptureExtension.class)
 class EditionAutoConfigurationTest {
 
+    private static final KeycloakProperties PROPERTIES = new KeycloakProperties(URI.create("http://localhost:8180"),
+            "shop", List.of("partners"), false, List.of("master"), 50,
+            new KeycloakProperties.Client("canarealm-reader", "reader-secret-for-edition-test"),
+            new KeycloakProperties.CanaryClient("canarealm-canary", ""), Duration.ofMinutes(5));
+    private static final KeycloakTarget TARGET = PROPERTIES.toTarget();
+
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(EditionAutoConfiguration.class));
+
+    private final ApplicationContextRunner realms = runner
+            .withBean(KeycloakProperties.class, () -> PROPERTIES)
+            .withBean(RealmStates.class, () -> new RealmStates(TARGET))
+            .withBean(RealmWatch.class, () -> new RealmWatch("shop", TARGET, null, null, new CheckRunner(null, TARGET)));
 
     @Test
     void withoutAnotherStatusTheBuildSaysThatItHasNoProModule() {
@@ -91,6 +117,118 @@ class EditionAutoConfigurationTest {
                 new MockEnvironment().withProperty("canarealm.alerts.slack.enabled", "true"));
 
         assertThat(output).doesNotContain("not part of this build").doesNotContain("has no Pro module");
+    }
+
+    @Test
+    void withTheFirstRealmTheDefaultsWatchThatRealmOnly() {
+        runner.run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(WatchedRealms.class)
+                .doesNotHaveBean(RealmChecks.class));
+        realms.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(WatchedRealms.class)).isInstanceOf(FirstRealm.class);
+            assertThat(context.getBean(RealmChecks.class)).isInstanceOf(FirstRealmChecks.class);
+            assertThat(context).hasBean("watchedRealms").hasBean("realmChecks");
+            WatchedRealms watched = context.getBean(WatchedRealms.class);
+            assertThat(watched.watched()).containsExactly("shop");
+            assertThat(watched.refusal()).contains(RealmAllowance.NOT_IN_THIS_BUILD);
+            assertThat(context.getBean(RealmChecks.class).checkNow("partners")).isFalse();
+        });
+    }
+
+    @Test
+    void theBeansOfAnExtensionModuleReplaceTheDefaults() {
+        realms.withUserConfiguration(ModuleRealms.class).run(context -> {
+            assertThat(context.getBeansOfType(WatchedRealms.class)).hasSize(1);
+            assertThat(context.getBeansOfType(RealmChecks.class)).hasSize(1);
+            assertThat(context.getBean(WatchedRealms.class)).isNotInstanceOf(FirstRealm.class);
+            assertThat(context.getBean(RealmChecks.class)).isNotInstanceOf(FirstRealmChecks.class);
+            assertThat(context.getBean(WatchedRealms.class).watched()).containsExactly("shop", "partners");
+        });
+    }
+
+    @Test
+    void anAllowanceThatSaysYesChangesNothingWithoutAnExtensionModule() {
+        realms.withBean(RealmAllowance.class, () -> Optional::empty).run(context -> {
+            assertThat(context.getBean(RealmAllowance.class).refused()).isEmpty();
+            WatchedRealms watched = context.getBean(WatchedRealms.class);
+            assertThat(watched).isInstanceOf(FirstRealm.class);
+            assertThat(watched.watched()).containsExactly("shop");
+            assertThat(watched.multi()).isFalse();
+            assertThat(watched.watch("partners")).isEmpty();
+            assertThat(watched.refusal()).contains(RealmAllowance.NOT_IN_THIS_BUILD);
+            assertThat(context.getBean(RealmChecks.class)).isInstanceOf(FirstRealmChecks.class);
+        });
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class ModuleRealms {
+
+        @Bean
+        WatchedRealms watchedRealms(RealmStates states) {
+            RealmSettings settings = PROPERTIES.toRealmSettings();
+            return new WatchedRealms() {
+
+                @Override
+                public RealmSettings settings() {
+                    return settings;
+                }
+
+                @Override
+                public KeycloakTarget primaryTarget() {
+                    return TARGET;
+                }
+
+                @Override
+                public RealmStates states() {
+                    return states;
+                }
+
+                @Override
+                public List<String> watched() {
+                    return settings.listed();
+                }
+
+                @Override
+                public Optional<RealmWatch> watch(String realm) {
+                    return Optional.empty();
+                }
+
+                @Override
+                public Optional<String> refusal() {
+                    return Optional.empty();
+                }
+
+                @Override
+                public List<Entry> entries() {
+                    return List.of();
+                }
+
+                @Override
+                public void startupLog() {
+                }
+            };
+        }
+
+        @Bean
+        RealmChecks realmChecks() {
+            return new RealmChecks() {
+
+                @Override
+                public boolean runRound() {
+                    return true;
+                }
+
+                @Override
+                public boolean checkNow(String realm) {
+                    return true;
+                }
+
+                @Override
+                public <T> Optional<CheckRunner.AfterWrite<T>> afterWrite(String realm, Supplier<T> writes) {
+                    return Optional.empty();
+                }
+            };
+        }
     }
 
     @Configuration(proxyBeanMethods = false)

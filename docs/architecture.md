@@ -33,8 +33,8 @@ without Spring, Keycloak or a database.
 | `alert.NotificationOutbox`: due notifications and their delivery state | `storage.JdbcNotificationOutbox` (app) | `FakeOutbox` in `OutboxSenderTest` |
 | `alert.Notifier`: `channel()`, `send(PendingNotification)`; throws `DeliveryException` with retry-after or "permanent" | `alert.MailNotifier` (app); the Telegram and Slack notifiers of the Pro module | anonymous notifiers in `OutboxSenderTest` |
 | `http.OutboundHttp`: `HttpReply postJson(URI, String)`; its errors never contain the URL | `http.JdkOutboundHttp` (app) | fakes in the Pro module's tests |
-| `canary.CanaryTokenSource`: one fresh token per call | `keycloak.KeycloakCanaryTokenSource` (app) | lambdas signing test tokens (Pro module tests) |
-| `canary.KeySetSource`: the realm's JWKS as text | `keycloak.KeycloakKeySetSource` (app) | lambdas (Pro module tests) |
+| `canary.CanaryTokenSource`: one fresh token per call | the Pro module (the canary client's login, with `keycloak.ClientCredentialsLogin`) | lambdas signing test tokens (Pro module tests) |
+| `canary.KeySetSource`: the realm's JWKS as text | the Pro module (a GET of the realm's key set) | lambdas (Pro module tests) |
 | `canary.CanaryStore`: canary runs, the open canary problem, the latest change and the likely cause in a window, the number of changes in it, saving a run with its problems and notifications in one transaction | `storage.JdbcCanaryStore` (app) | an in-memory store (Pro module tests) |
 | `analysis.FixNotes`: an optional note for a problem that a change fixes, put in front of its reason | none in the open code (`FixNotes.NONE`); the Pro undo supplies one | lambdas in `ChangeAnalyzerTest` |
 
@@ -49,8 +49,8 @@ CheckScheduling -> CheckRunner -> SnapshotRecorder -> SnapshotSource (RealmColle
                                                         -> AnalysisStore (items, events, problems, outbox)
 
 CheckRunner (after a stored change) -> AfterCheck beans (the token canary of the Pro module)
-Pro module: token canary -> CanaryTokenSource (KeycloakCanaryTokenSource)
-                         -> KeySetSource (KeycloakKeySetSource)
+Pro module: token canary -> CanaryTokenSource (the canary client's login)
+                         -> KeySetSource (the realm's key set)
                          -> CanaryStore (runs, problems, outbox) -> wakes the OutboxSenders
 
 AlertScheduling -> OutboxSender (one per channel) -> NotificationOutbox -> MailNotifier (JavaMailSender)
@@ -83,10 +83,16 @@ The core knows what to read and how to compare it. The app knows how to talk HTT
 | `storage.StorageConfiguration` | app | Creates the store bean |
 | `storage.DataDirectoryEnvironmentPostProcessor` | app | Turns `canarealm.data-dir` into an absolute path before the data source is built |
 | `check.SnapshotConfiguration` | app | Creates the core objects (collector, normaliser, recorder, runner) as beans |
-| `check.SchedulerProperties` | app | Binds `canarealm.scheduler.enabled` and `canarealm.scheduler.initial-delay` |
-| `check.CheckScheduling` | app | Fixed-rate task from `KeycloakTarget.checkInterval()`; off with `canarealm.scheduler.enabled=false` |
+| `check.SchedulerProperties` | app | Binds `canarealm.scheduler.enabled`, `canarealm.scheduler.initial-delay` and `canarealm.scheduler.parallel-checks` |
+| `check.CheckScheduling` | app | Fixed-rate task from `KeycloakTarget.checkInterval()` that runs a round of checks (`check.RealmChecks`); off with `canarealm.scheduler.enabled=false` |
 | `check.ProblemProperties` | app | Binds `canarealm.problems.accepted` |
-| `check.CheckRunner` | app | Runs one check and writes the one log line |
+| `check.CheckRunner` | app | Runs one check of one realm and writes the one log line |
+| `check.WatchedRealms`, `check.RealmWatch` | app | The extension point that says which realms are watched, with each realm's core objects (target, admin API, collector, runner), the realm settings and the reader access; the pages, the health component and the Pro module read it |
+| `check.RealmChecks` | app | The extension point for one round of checks, with `checkNow` and `afterWrite` per realm |
+| `check.FirstRealm`, `check.FirstRealmChecks` | app | The defaults: watch the first realm and say why when more are configured; check it every interval and skip a check while the last one runs. The Pro module supplies the versions that watch every realm of the server |
+| `realms.RealmStates` | app | In memory: each realm's reader access (readable, cannot read, not found) and last check, with the one-time warning that names the missing roles |
+| `web.RealmScope` | app | Picks the realm of a request from `?realm=` or from the stored item, redirects list pages to the first realm when several are watched |
+| `health.RealmsHealthIndicator` | app | The `realms` health component: always UP, details per realm |
 
 ## Change analysis classes
 
@@ -118,7 +124,7 @@ the closed Pro module. These open classes are the ports and hooks they use:
 |---|---|---|
 | `alert.ChatSummary`, `alert.DeliveryException` | core | The short chat form of an alert, stored with each notification; a delivery failure with retry-after or "permanent" |
 | `canary.*` (core) | core | `CanaryStore`, `CanaryTokenSource`, `KeySetSource`, `CanaryException`, `CanaryOutcome`, `CanaryError`, `CanaryRunRecord`, `RecentChange` and the other records the ports use |
-| `keycloak.ClientCredentialsLogin`, `KeycloakCanaryTokenSource`, `KeycloakKeySetSource` | app | The shared client_credentials login (HTTP Basic, form-encoded id and secret), used by the reader's token cache and by the canary; the key set GET |
+| `keycloak.ClientCredentialsLogin` | app | The shared client_credentials login (HTTP Basic, form-encoded id and secret), used by the reader's token cache and by the canary of the Pro module |
 | `http.JdkOutboundHttp`, `http.HttpConfiguration` | app | JDK `HttpClient` over HTTP/1.1, no redirects, `spring.http.clients.*` timeouts, errors that name only the host |
 | `storage.JdbcCanaryStore`, `storage.ProblemRows` | app | Canary runs and failures; problem rows and notifications shared with `JdbcAnalysisStore` |
 | `check.AfterCheck` | app | A step that runs after each scheduled check; the Pro module's canary uses it to run after a stored change |
@@ -143,12 +149,13 @@ htmx, Geist fonts and PrimeIcons with their licenses). How the interface behaves
 | `web.changes.ChangesController`, `SnapshotDiff` | app | `/changes`, `/changes/{id}` and the diff file; the pretty-printed snapshots with the JSON location of each line, compared with java-diff-utils into hunks with 3 lines of context |
 | `web.problems.ProblemsController` | app | `/problems`, `/problems/{id}`, the accept form and the accept POST |
 | `web.canary.CanaryController`, `web.settings.SettingsController`, `web.LicensesController` | app | `/canary`, `/settings` (masked), `/licenses` |
+| `web.realms.RealmsController`, `RealmOverviewSource` | app | `/realms` (All realms) shows the overview an extension module supplies; without one, or with one watched realm, it redirects to `/`. The realm switcher and the other-realms line of the dashboard come from the same source |
 | `web.PageModelAdvice`, `PageContext`, `Formats`, `Masking`, `Channels`, `Pages` | app | What every page needs (realm, user, open problems, banners, CSRF header for htmx); UTC times; masking of secrets, addresses and URLs |
 | `web.AssetCaching` | app | Lets browsers cache the versioned third-party files under `/assets/vendor/` for a year |
 | `web.undo.UndoController`, `UndoDesk`, `UndoPreview`, `UndoRequest`, `UndoSubmission` | app | `/changes/{id}/undo` (preview), `/changes/{id}/undo/confirm`, the confirming `POST` with its single-use token, `/undo/{id}` (result) and `/undo` (history); every page answers 404 without an `UndoDesk` bean, and the result and history pages read the audit through `JdbcUndoStore` |
 | `web.PageActions`, `PageAction`, `UndoOverview` | app | Optional actions for the change and problem pages (the "Undo this change" card and the undo line next to **Accept…**) and the Undo rows of the settings page, supplied by an extension module |
 | `web.ProStatus`, `web.CanaryOverview`, `web.RulesOverview` | app | Plain records an extension module supplies to the pages, so `app.web` never imports its code; `ProStatus` also says whether a Pro module is in the build at all |
-| `edition.EditionAutoConfiguration` | app | An auto-configuration (outside the component scan) that supplies a `ProStatus` "not in this build" when no extension module supplies one, and logs once at startup that Pro settings are ignored |
+| `edition.EditionAutoConfiguration` | app | An auto-configuration (outside the component scan) that supplies a `ProStatus` "not in this build" and the one-realm defaults (`check.FirstRealm`, `check.FirstRealmChecks`) when no extension module supplies them, and logs once at startup that Pro settings are ignored |
 | `web.UiProperties` | app | Binds `canarealm.ui.*`; masks the password and the client secret in `toString()` |
 | `web.security.WebSecurityConfiguration` | app | The one filter chain: what is open, form sign-in, sign-out, request cache, entry point, CSP and headers, session lifetime |
 | `web.security.AdminAccount`, `AdminPasswordEncoder`, `LoginAttempts`, `LockingAuthenticationProvider`, `SignInFailureHandler`, `SignInEntryPoint`, `ExpiredFormHandler`, `SessionLifetimeFilter`, `LoginController` | app | The administrator account (bcrypt, noop or generated) and a dummy hash of the same cost for unknown user names; the lockout per user name and address with places reserved before the password check, the slowdown per user name, at most 4 password checks at once; `401` with `HX-Redirect` for htmx; forms of an ended session lead to the sign-in page; the sign-in and refusal pages |
@@ -196,6 +203,11 @@ app reads what a module supplies through these extension points, all optional:
 | `web.CanaryOverview`, `web.RulesOverview` | the canary, dashboard and settings pages | placeholders | the canary settings; the Pro rules and limits |
 | `web.undo.UndoDesk`, `web.PageActions`, `web.UndoOverview` | the undo pages, the change and problem pages, the menu and the settings page | no undo pages (404), no actions, no settings rows | Undo: the plan, the live check, the writer and the audit |
 | `core.analysis.FixNotes` | `SnapshotConfiguration` (the `ChangeAnalyzer`) | no note | "it was undone in Canarealm by <user>, undo <id>" for the problems an undo fixes |
+| `check.WatchedRealms`, `check.RealmChecks` | the scheduler, the pages, the health component, the canary and Undo | `check.FirstRealm` and `check.FirstRealmChecks`: the first realm only | every realm of the server while the license allows `all-realms`: the named realms, the realms the reader can list, the round with a few realms at a time |
+| `realms.RealmAllowance` | `check.FirstRealm` (only the reason it gives when more realms are configured) | "this build has no Pro module, so it watches one realm" | "watching more than one realm needs a Canarealm Pro license" when the key has no `all-realms` |
+| `web.realms.RealmOverviewSource` | `web.realms.RealmsController` (`/realms`), `web.PageModelAdvice` (the realm switcher), the dashboard (the other-realms line) | none: no switcher, no other-realms line, `/realms` redirects to `/` | the All realms overview (state, open problems, last check, last change and canary of each realm), the switcher entries with their counts and badges, and the line that points to other realms with problems |
+| `realms.ExtraSecrets` | `config.KeycloakTargetConfiguration` (the known secrets of every redactor and masker) | the reader and canary secrets only | the canary secrets of other realms and the writer secret |
+| `web.CanaryOverviews` | the dashboard, canary, All realms and settings pages | the canary of the first realm only | the canary settings of each realm |
 
 The database schema is the same in both editions, including the canary tables, so a database can move
 from a community build to the official image and back.
@@ -209,16 +221,47 @@ The boundary is enforced in three places:
   Spring or the app and may only use the JDK and Jackson; the app may only use its own libraries, the core
   and itself, so it can never name an extension module; no class besides the core and the app is on the
   app's test class path; storage must not know the alert channels or the web interface; only the web
-  interface may use Spring Security; every controller lives in `com.canarealm.app.web`; and packages have
-  no cycles. A control test checks that the same kind of rules do report real dependencies, so the rules
-  cannot pass by checking nothing.
+  interface may use Spring Security; every controller lives in `com.canarealm.app.web`; the app builds the
+  checks of one realm only (it never derives the target of another realm, builds the objects of a realm
+  only in the bean methods that own them, has no other watched-realms or round class than `check.FirstRealm`
+  and `check.FirstRealmChecks`, which hold no list of realms, runs no checks side by side, and leaves the
+  data across realms to an extension module); and packages have no cycles. A control test
+  checks that the same kind of rules do report real dependencies, so the rules cannot pass by checking
+  nothing.
 - The Pro module has an architecture test of its own, run in the official build: the app never depends on
   it, it is the only code that uses Pro classes, and every Pro bean sits behind the license gate.
 
+## What is open and what is in the official image only
+
+The rule is short: what customers pay for lives in the closed Pro module, everything else is open.
+
+Open, in the community source:
+
+- every free feature: one realm, snapshots, changes and their diff, the three free risk rules, problems,
+  e-mail alerts and the web interface with the administrator account;
+- what both editions share: the database schema (also the tables that only Pro features fill), the
+  settings and their checks (also the settings of Pro features, so that a free build can say what it
+  ignores), the page shells, and small extension points with free defaults;
+- the docs, also the pages that describe Pro features.
+
+Only in the official image, in the Pro module:
+
+- the logic of each Pro feature: the token canary with its login and key set adapters, Telegram and Slack,
+  the nine Pro rules, Keycloak sign-in with roles, guided Undo and the license checks;
+- watching more than one realm: working out which realms are watched, listing the realms of the server,
+  building the checks of each realm, the round that checks several realms with a few at a time, the
+  access states of found and lost realms, and the data across realms (the All realms page, the realm
+  switcher and the dashboard line about other realms).
+
+A build from the community source therefore watches the first realm and nothing else. There is no setting
+or default to flip: the code that would watch a second realm is not in the source. When more realms are
+configured, it says so once in the log, on the dashboard and in Settings, and the stored history of the
+other realms stays readable. `ArchitectureTest` keeps it that way (see above).
+
 ## Pro features
 
-A license grants Pro features by stable keys. `token-canary`, `chat-alerts`, `sso-and-roles`, `pro-rules`
-and `guided-undo` exist in the official image; the others are planned, and the list will change. A build from the
+A license grants Pro features by stable keys. `token-canary`, `chat-alerts`, `sso-and-roles`, `pro-rules`,
+`guided-undo` and `all-realms` exist in the official image; the others are planned, and the list will change. A build from the
 community source has none of them.
 
 | Key | Feature |
@@ -226,7 +269,8 @@ community source has none of them.
 | `token-canary` | The token canary (see [canary.md](canary.md)) |
 | `chat-alerts` | Telegram and Slack alerts (see [alerts.md](alerts.md#telegram-and-slack)) |
 | `pro-rules` | Nine more risk rules on the same `Rule` interface as the free rules (see [changes-and-rules.md](changes-and-rules.md#the-pro-rules)) |
-| `multi-realm` | Watch several realms and Keycloak servers from one installation |
+| `all-realms` | Watch every realm of one Keycloak server from one installation: named realms or all the reader can list, a realm switcher and an All realms page, a token canary per realm (see [realms.md](realms.md)) |
+| `multi-server` | Watch several Keycloak servers from one installation (planned) |
 | `guided-undo` | Undo a stored change from the web interface: a checked preview, a confirmation (typed for deletions), targeted admin API steps through a separate writer client, and an audit trail (see [undo.md](undo.md)) |
 | `custom-risk-rules` | Organisation-specific risk rules in addition to the built-in ones |
 | `change-history-export` | Export the change and alert history for audits and compliance reports |
@@ -236,7 +280,9 @@ community source has none of them.
 ## Configuration flow
 
 1. Spring binds `canarealm.keycloak.*` into the record `KeycloakProperties`. Bean Validation reports
-   missing values (`@NotNull`, `@NotBlank`).
+   missing values (`@NotNull`, `@NotBlank`, and `realm` unless `realms` names one). The realm settings
+   become the record `realms.RealmSettings` (the first realm, the list without duplicates, the exclusions
+   and the limit).
 2. `KeycloakTargetConfiguration` converts it once, at startup, into the core record `KeycloakTarget`,
    which checks everything else (URL rules, minimum interval, whitespace in ids and secrets).
 3. An invalid value becomes an `InvalidKeycloakConfigurationException`, and
@@ -496,7 +542,16 @@ The main technical choices and the reason for each. The details are in the other
 
 - **A fixed rate taken from `KeycloakTarget.checkInterval()`, and the recorder refuses to run twice at
   once.** Checks never overlap, the interval has one source, and with virtual threads a running check
-  never holds back the e-mail sender (fixed-delay tasks would share one scheduler thread).
+  never holds back the e-mail sender (fixed-delay tasks would share one scheduler thread). With several
+  realms the fixed-rate task runs a round, and a round is skipped while the last one still runs, because on
+  virtual threads two fixed-rate runs can overlap.
+- **Realms are checked one after another by default.** That keeps Keycloak's load the same as for one realm
+  per check; `parallel-checks` allows up to four at once. Each realm has its own recorder, lock and error,
+  so one slow or failing realm never blocks the others.
+- **Several realms stay in the open code; only the permission to watch them is Pro.** The schema already
+  keeps everything per realm, so both editions share the same tables and pages, and a database moves between
+  them. The free edition watches the first realm and says so; the Pro module supplies the allowance, the
+  realm listing and the canary of each realm.
 - **One log line per check: `INFO` for changed and unchanged, `WARN` for failed.** Operators can follow
   checks with `grep`, and failures stand out.
 - **JUnit Jupiter, AssertJ, ArchUnit, and a separate `integrationTest` suite wired into `check`.** Fast

@@ -209,6 +209,24 @@ class RealmCollectorTest {
     }
 
     @Test
+    void aReaderInTheMasterRealmIsToldTheRolesOfTheRealmClient() {
+        FakeAdminApi cutDown = keycloak().answer("GET /", "{'realm': 'partners', 'displayName': 'Partners'}");
+        assertThatThrownBy(() -> new RealmCollector(cutDown, RealmCollector.DEFAULT_PAGE_SIZE,
+                RealmCollector.masterRealmRole("partners")).collect())
+                .isInstanceOf(IncompleteRealmReadException.class)
+                .hasMessageContaining("the reader client needs the role view-realm of client 'partners-realm' in realm"
+                        + " master");
+
+        FakeAdminApi noClients = keycloak().deny("/clients");
+        assertThatThrownBy(() -> new RealmCollector(noClients, RealmCollector.DEFAULT_PAGE_SIZE,
+                RealmCollector.masterRealmRole("partners")).collect())
+                .hasMessageContaining("The reader client needs the role view-clients of client 'partners-realm' in realm"
+                        + " master")
+                .hasCauseInstanceOf(KeycloakAccessDeniedException.class);
+        assertThat(RealmCollector.realmManagementRole("view-events")).isEqualTo("the realm-management role view-events");
+    }
+
+    @Test
     void anUnexpectedResponseShapeFailsTheRead() {
         assertThatThrownBy(() -> collect(keycloak().answer("GET /client-scopes", "{'error': 'x'}")))
                 .isInstanceOf(KeycloakApiException.class)

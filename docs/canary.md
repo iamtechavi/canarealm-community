@@ -157,6 +157,29 @@ With the default intervals, a change that breaks tokens is reported within 5 min
 (which runs the canary at once) or by the next canary run (which checks the realm itself), whichever
 comes first. Either one wakes the alert senders right away instead of waiting for their next run.
 
+## Several realms (Pro)
+
+With several watched realms (see [realms.md](realms.md)), the canary above belongs to the first realm.
+Another realm gets a canary only when you configure one for it, with a canary client of its own created in
+that realm the same way as above:
+
+```bash
+CANAREALM_CANARY_REALMS_0_REALM=partners
+CANAREALM_CANARY_REALMS_0_CLIENTSECRET=...
+CANAREALM_CANARY_REALMS_0_EXPECT_REALMROLES=canarealm-canary-role
+CANAREALM_CANARY_REALMS_0_EXPECT_AUDIENCE=partner-api
+```
+
+Each realm's canary runs on the same schedule, runs again after a stored change of its own realm, and keeps
+its own runs and problems. `realm-access` and `max-lifetime` carry over from `canarealm.canary.expect`;
+roles, audiences and claims do not, so each realm lists what its tokens must contain. The expected issuer is
+the realm's own URL. A realm without an entry has no canary, and its token canary page says what to add.
+[realms.md](realms.md#token-canary-in-several-realms) has the full list of settings.
+
+With several realms the canary log lines name the realm, for example `Canary 4 of client 'canarealm-canary'
+in realm 'partners' (scheduled): passed, token lifetime 300 s, 41 ms`. The canary of a realm Canarealm does
+not watch at the moment pauses (`Token canary of realm 'partners' paused: …`) and keeps its earlier runs.
+
 ## What a run does
 
 1. **Login.** `POST <url>/realms/<realm>/protocol/openid-connect/token` with `grant_type=client_credentials`

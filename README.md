@@ -13,11 +13,12 @@ with its version. It is configured when it runs, with environment variables or a
 
 - **Community source** ([iamtechavi/canarealm-community](https://github.com/iamtechavi/canarealm-community)):
   the free features under the Apache License 2.0: snapshots, changes with who made them, the three free
-  risk rules, problems, e-mail alerts and the web interface. You can build, test and run it yourself; see
-  [Build the community edition](#build-the-community-edition).
+  risk rules, problems, e-mail alerts and the web interface, for one realm. You can build, test and run it
+  yourself; see [Build the community edition](#build-the-community-edition).
 - **Official image** `ghcr.io/iamtechavi/canarealm`: the same free features plus the closed Pro module
   (the token canary, Telegram and Slack alerts, Keycloak sign-in to the web interface, nine more risk
-  rules and Undo). The Pro features stay off without a Canarealm Pro license key, and using only the free features
+  rules, Undo, and watching every realm of one Keycloak server instead of a single realm; see
+  [docs/realms.md](docs/realms.md)). The Pro features stay off without a Canarealm Pro license key, and using only the free features
   of the unmodified image is allowed. The image is built, scanned and signed by the maintainer's release
   workflow; [docs/security.md](docs/security.md#checking-a-release) shows how to check it.
 
@@ -93,7 +94,7 @@ Then set up [e-mail alerts](docs/install.md#e-mail-alerts) and a
 ├── canarealm-app/         Spring Boot 4.2.1 application (Apache-2.0)
 ├── deploy/compose/        Docker Compose files for an installation, with PostgreSQL and Caddy variants
 ├── deploy/helm/canarealm/ Helm chart
-├── docker/keycloak/       Keycloak lab: compose file, realms "shop" and "staff", scripts, lab settings
+├── docker/keycloak/       Keycloak lab: compose file, realms "shop", "partners" and "staff", scripts, lab settings
 ├── docs/                  installation, configuration, security, architecture, web interface, development
 ├── gradle/                version catalog (libs.versions.toml), dependency checksums and the Gradle wrapper
 ├── gradle.properties      javaVersion, group, version, the Keycloak test image and Gradle switches
@@ -289,7 +290,7 @@ Canarealm Pro features are not part of this build: no Pro module is present, so 
 The official image without a license lists them as off:
 
 ```
-Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo)
+Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo), watching all realms (all-realms)
 ```
 
 The Pro risk rules report wildcard redirect URIs, direct access grants and the implicit flow, clients
@@ -497,4 +498,6 @@ Not built yet: read-only users, and the other Pro features listed in
   and settings
 - [docs/incident.md](docs/incident.md): the incident Canarealm is built to catch
 - [docs/reader-permissions.md](docs/reader-permissions.md): what the read-only admin account needs
+- [docs/realms.md](docs/realms.md): watching several realms (Pro): the settings, one reader in the master
+  realm and its exact roles, new realms, the canary and Undo per realm, and what Free does
 - [docker/keycloak/README.md](docker/keycloak/README.md): the Keycloak lab

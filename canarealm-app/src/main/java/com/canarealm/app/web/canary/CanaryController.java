@@ -6,9 +6,10 @@ import com.canarealm.app.storage.JdbcUiQueries;
 import com.canarealm.app.storage.UiRows.CanaryRun;
 import com.canarealm.app.storage.UiRows.Problem;
 import com.canarealm.app.web.CanaryOverview;
+import com.canarealm.app.web.CanaryOverviews;
 import com.canarealm.app.web.ProStatus;
 import com.canarealm.app.web.ProStatusSource;
-import com.canarealm.core.config.KeycloakTarget;
+import com.canarealm.app.web.ScopedRealm;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
@@ -22,16 +23,16 @@ public class CanaryController {
     static final int RUNS = 50;
 
     private final JdbcUiQueries queries;
-    private final KeycloakTarget target;
     private final ProStatusSource pro;
     private final ObjectProvider<CanaryOverview> overview;
+    private final ObjectProvider<CanaryOverviews> overviews;
 
-    public CanaryController(JdbcUiQueries queries, KeycloakTarget target, ProStatusSource pro,
-            ObjectProvider<CanaryOverview> overview) {
+    public CanaryController(JdbcUiQueries queries, ProStatusSource pro, ObjectProvider<CanaryOverview> overview,
+            ObjectProvider<CanaryOverviews> overviews) {
         this.queries = queries;
-        this.target = target;
         this.pro = pro;
         this.overview = overview;
+        this.overviews = overviews;
     }
 
     public record View(CanaryOverview overview, List<CanaryRun> runs, int total, CanaryRun last, Long lastLifetime,
@@ -39,16 +40,21 @@ public class CanaryController {
     }
 
     @GetMapping("/canary")
-    String canary(Model model) {
+    String canary(ScopedRealm scope, Model model) {
         model.addAttribute("title", "Token canary");
-        CanaryOverview settings = overview.getIfAvailable();
+        CanaryOverview primary = overview.getIfAvailable();
         ProStatus status = pro.current();
-        if (!status.on(ProStatus.TOKEN_CANARY) || settings == null) {
+        if (!status.on(ProStatus.TOKEN_CANARY) || primary == null) {
             model.addAttribute("feature", "canary");
             model.addAttribute("pro", status);
             return "pro-feature";
         }
-        Optional<Long> realm = queries.realmId(target.url(), target.realm());
+        CanaryOverview settings = CanaryOverviews.of(overviews.getIfAvailable(), primary, scope);
+        if (settings == null) {
+            model.addAttribute("realmName", scope.name());
+            return "canary-none";
+        }
+        Optional<Long> realm = scope.realmId();
         List<CanaryRun> runs = realm.map(id -> queries.canaryRuns(id, settings.clientId(), RUNS)).orElse(List.of());
         int errors = 0;
         while (errors < runs.size() && "error".equals(runs.get(errors).outcome())) {

@@ -234,4 +234,83 @@ class KeycloakTargetTest {
                     .isEqualTo(Duration.ofSeconds(10));
         }
     }
+
+    @Nested
+    class SeveralRealms {
+
+        @Test
+        void aTargetForAnotherRealmSharesTheServerTheReaderAndTheInterval() {
+            KeycloakTarget shop = new KeycloakTarget(URI.create("https://sso.example.com"), "shop", READER, CANARY,
+                    Duration.ofMinutes(5), "master", java.util.List.of("writer-secret"));
+            KeycloakTarget partners = shop.forRealm("partners", new ClientCredentials("canarealm-canary", "p-secret"));
+
+            assertThat(partners.realm()).isEqualTo("partners");
+            assertThat(partners.url()).isEqualTo(shop.url());
+            assertThat(partners.reader()).isEqualTo(READER);
+            assertThat(partners.checkInterval()).isEqualTo(Duration.ofMinutes(5));
+            assertThat(partners.readerRealm()).isEqualTo("master");
+            assertThat(partners.readerInRealm()).isFalse();
+            assertThat(partners.realmUri()).isEqualTo(URI.create("https://sso.example.com/realms/partners"));
+            assertThat(partners.readerRealmUri()).isEqualTo(URI.create("https://sso.example.com/realms/master"));
+            assertThat(partners.adminRealmUri()).isEqualTo(URI.create("https://sso.example.com/admin/realms/partners"));
+            assertThat(partners.knownSecrets()).containsExactly("reader-secret", "p-secret", "canary-secret",
+                    "writer-secret");
+            assertThat(shop.forRealm("hr", null).canary().hasSecret()).isFalse();
+        }
+
+        @Test
+        void aReaderOfEachRealmLogsInToTheRealmItReads() {
+            KeycloakTarget shop = target("https://sso.example.com");
+
+            assertThat(shop.readerRealm()).isEqualTo("shop");
+            assertThat(shop.readerInRealm()).isTrue();
+            KeycloakTarget partners = shop.forRealm("partners", null);
+            assertThat(partners.readerRealm()).isEqualTo("partners");
+            assertThat(partners.readerRealmUri()).isEqualTo(URI.create("https://sso.example.com/realms/partners"));
+        }
+
+        @Test
+        void aReaderSetToMasterStaysInMasterWhenTheFirstRealmIsMaster() {
+            KeycloakTarget master = new KeycloakTarget(URI.create("https://sso.example.com"), "master", READER, CANARY,
+                    Duration.ofMinutes(5), "master", java.util.List.of());
+
+            assertThat(master.readerInRealm()).isTrue();
+            assertThat(master.readerFollowsRealm()).isFalse();
+            KeycloakTarget shop = master.forRealm("shop", null);
+            assertThat(shop.readerRealm()).isEqualTo("master");
+            assertThat(shop.readerInRealm()).isFalse();
+            assertThat(shop.readerRealmUri()).isEqualTo(URI.create("https://sso.example.com/realms/master"));
+            assertThat(shop.withSecrets(java.util.List.of("x")).forRealm("hr", null).readerRealm()).isEqualTo("master");
+        }
+
+        @Test
+        void aReaderLeftEmptyFollowsEachRealmEvenWhenTheFirstRealmIsMaster() {
+            KeycloakTarget master = new KeycloakTarget(URI.create("https://sso.example.com"), "master", READER, CANARY,
+                    Duration.ofMinutes(5), " ", java.util.List.of());
+
+            assertThat(master.readerFollowsRealm()).isTrue();
+            assertThat(master.readerRealm()).isEqualTo("master");
+            assertThat(master.forRealm("shop", null).readerRealm()).isEqualTo("shop");
+        }
+
+        @Test
+        void theTextFormNeverShowsASecret() {
+            KeycloakTarget shop = target("https://sso.example.com").withSecrets(java.util.List.of("other-secret", ""));
+
+            assertThat(shop.toString()).doesNotContain("reader-secret", "canary-secret", "other-secret")
+                    .contains("otherSecrets=1");
+            assertThat(shop.knownSecrets()).containsExactly("reader-secret", "canary-secret", "other-secret");
+        }
+
+        @Test
+        void aBlankReaderRealmMeansTheWatchedRealm() {
+            KeycloakTarget shop = new KeycloakTarget(URI.create("https://sso.example.com"), "shop", READER, CANARY,
+                    Duration.ofMinutes(5), " ", null);
+
+            assertThat(shop.readerRealm()).isEqualTo("shop");
+            assertThatIllegalArgumentException().isThrownBy(() -> new KeycloakTarget(URI.create("https://sso.example.com"),
+                    "shop", READER, CANARY, Duration.ofMinutes(5), " master", null))
+                    .withMessageStartingWith("reader realm must not start or end with whitespace");
+        }
+    }
 }

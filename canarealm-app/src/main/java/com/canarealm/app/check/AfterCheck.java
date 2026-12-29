@@ -7,5 +7,5 @@ import com.canarealm.core.snapshot.CheckResult;
 @FunctionalInterface
 public interface AfterCheck {
 
-    void checked(CheckResult result);
+    void checked(String realm, CheckResult result);
 }

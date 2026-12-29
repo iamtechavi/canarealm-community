@@ -2,12 +2,21 @@
 // Copyright 2026 Techavi
 package com.canarealm.app.edition;
 
+import com.canarealm.app.check.FirstRealm;
+import com.canarealm.app.check.FirstRealmChecks;
+import com.canarealm.app.check.RealmChecks;
+import com.canarealm.app.check.RealmWatch;
+import com.canarealm.app.check.WatchedRealms;
+import com.canarealm.app.config.KeycloakProperties;
+import com.canarealm.app.realms.RealmAllowance;
+import com.canarealm.app.realms.RealmStates;
 import com.canarealm.app.web.ProStatus;
 import com.canarealm.app.web.ProStatusSource;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ApplicationListener;
@@ -29,6 +38,27 @@ public class EditionAutoConfiguration {
     ProStatusSource proStatusSource() {
         ProStatus status = ProStatus.notInThisBuild();
         return () -> status;
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    RealmAllowance realmAllowance() {
+        return RealmAllowance.notInThisBuild();
+    }
+
+    @Bean
+    @ConditionalOnBean(RealmWatch.class)
+    @ConditionalOnMissingBean
+    WatchedRealms watchedRealms(KeycloakProperties properties, RealmWatch primary, RealmAllowance allowance,
+            RealmStates states) {
+        return new FirstRealm(properties.toRealmSettings(), primary, allowance, states);
+    }
+
+    @Bean
+    @ConditionalOnBean(RealmWatch.class)
+    @ConditionalOnMissingBean
+    RealmChecks realmChecks(RealmWatch primary) {
+        return new FirstRealmChecks(primary);
     }
 
     @Bean

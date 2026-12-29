@@ -49,6 +49,20 @@ spec:
               value: {{ .Values.keycloak.url | quote }}
             - name: CANAREALM_KEYCLOAK_REALM
               value: {{ .Values.keycloak.realm | quote }}
+            {{- with .Values.keycloak.realms }}
+            - name: CANAREALM_KEYCLOAK_REALMS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- if .Values.keycloak.allRealms }}
+            - name: CANAREALM_KEYCLOAK_ALLREALMS
+              value: "true"
+            - name: CANAREALM_KEYCLOAK_EXCLUDEREALMS
+              value: {{ join "," .Values.keycloak.excludeRealms | quote }}
+            {{- end }}
+            {{- with .Values.keycloak.readerRealm }}
+            - name: CANAREALM_KEYCLOAK_READER_REALM
+              value: {{ . | quote }}
+            {{- end }}
             - name: CANAREALM_KEYCLOAK_CHECKINTERVAL
               value: {{ .Values.keycloak.checkInterval | quote }}
             - name: CANAREALM_KEYCLOAK_READER_CLIENTID

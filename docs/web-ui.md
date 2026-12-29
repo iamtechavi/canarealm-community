@@ -262,6 +262,40 @@ choice, and whether the navigation is hidden, in its local storage (`canarealm.t
 `canarealm.sidebar`); Canarealm keeps nothing else there. Without JavaScript the navigation is always
 shown, the theme follows the system setting, and everything else works the same.
 
+### Several realms (Pro)
+
+When Canarealm watches more than one realm (see [realms.md](realms.md)), the frame changes a little:
+
+- The watched realm in the top bar becomes a realm switcher. It names the realm you are in and opens a list
+  of **All realms** and every watched realm, each with its open problems or its state (`Cannot read`,
+  `Not found`, `Check failed`, `Waiting`); screen readers hear the counts too. It is a plain disclosure with
+  links: Enter or Space opens it, Tab moves through it, Escape or a click outside closes it. Without
+  JavaScript it still opens and closes; only Escape and closing on an outside click need JavaScript. A link
+  opens the same kind of page in the other realm, and on Problems it keeps the state filter.
+- The navigation gets an **All realms** item with the open problems of all watched realms, and the
+  Monitoring group is named after the realm you are in. **Dashboard** moves into that group, because it
+  shows one realm. **Problems** counts that realm's problems.
+- The realm is in the URL of every list page: `/?realm=partners`, `/changes?realm=partners`,
+  `/problems?realm=partners&state=open`, `/canary?realm=partners` and `/undo?realm=partners`. A list page
+  without `realm` answers with a redirect (302) to the first realm and keeps its other parameters, so old
+  links and bookmarks still work. A realm Canarealm does not know answers 404 and names the watched realms.
+- A problem, a change and an undo keep their global id (`/problems/7`, `/changes/41`, `/undo/3`) and take
+  their realm from the stored item. Links from alerts therefore open the right realm, also for a realm that
+  is not watched any more; such a page says so in a grey line at the top.
+- **All realms** (`/realms`) lists every watched realm with its state, open problems, last check, last
+  change and token canary. The order is "Most urgent first" (DANGER, then realms Canarealm cannot check,
+  then WARNING) or "By name", both plain links. A line below the table names the realms that are not watched
+  and why. The page does not update by itself; it shows when it was made, and a reload brings the latest
+  state. With one realm, `/realms` redirects to the dashboard.
+- The dashboard of a realm names the realm in its banner ("Action needed: 2 DANGER problems are open in realm
+  partners.") and adds a line when another realm needs a look, with a link to each of them. The line is red
+  when one of them has a DANGER problem. The dashboard of a realm that is not watched any more shows its
+  stored history, says that it is not checked now and does not update by itself.
+
+With one realm, none of this appears: the pages, the links and the titles stay as described below. In the
+community build, and without a Pro license, Canarealm watches one realm; when more are configured, the
+dashboard and the settings page say so plainly.
+
 A state is always written as a word (`DANGER`, `WARNING`, `OPEN`, `FIXED`, `Passed`, `Not delivered`),
 and its colour only repeats it. With reduced motion turned on in the system, nothing on the pages moves.
 A printed page is light and has no navigation. A yellow line above the page title warns when the `local`
@@ -405,6 +439,10 @@ and every undo URL answers 404. How Undo works and how to set up the writer is i
 
 The effective configuration, read-only: Keycloak, checks, storage, alerts, token canary, risk rules,
 accepted problems, sign-in, Undo (only with a Canarealm Pro license that includes it), license and version.
+When more than one realm is configured, or the database still holds another realm, a **Realms** section
+follows the Keycloak section: the realm settings, a table of every realm (watched or not and why, reader
+access, last check), the roles to add for a realm the reader cannot read, and links to the kept history of
+realms that are not watched now.
 The Undo section shows whether Undo is on (or why it is off), the writer client, its realm, its secret as
 "Set (hidden)" and where Undo writes ("Nothing: Undo is off" without a writer), with a link to the
 **Undo history**. The risk rules section lists the three free rules; with a
@@ -504,7 +542,6 @@ in as `admin`.
   account, and with Keycloak sign-in one role for everything.
 - Signing out of Keycloak together with Canarealm: signing out ends the Canarealm session only.
 - Changing settings in the interface: the settings page is read-only.
-- Watching more than one realm.
 
 ## Known limits
 

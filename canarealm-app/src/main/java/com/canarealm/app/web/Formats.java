@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 public final class Formats {
 
@@ -122,6 +123,13 @@ public final class Formats {
             return "";
         }
         return Duration.between(start, end).toMillis() + " ms";
+    }
+
+    public String and(List<String> names) {
+        if (names.size() <= 1) {
+            return String.join("", names);
+        }
+        return String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.getLast();
     }
 
     public String plural(long count, String word) {

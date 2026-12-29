@@ -2,6 +2,7 @@ canarealm:
   scheduler:
     enabled: true
     initial-delay: PT10S
+    parallel-checks: 1
 
 spring:
   task:

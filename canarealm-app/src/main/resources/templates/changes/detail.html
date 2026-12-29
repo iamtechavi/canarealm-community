@@ -7,7 +7,7 @@
   <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
   <div class="page-head">
     <div>
-      <nav class="eyebrow" aria-label="Breadcrumb"><ol class="breadcrumb"><li>Monitoring</li><li><a th:href="@{/changes}">Changes</a></li><li aria-current="page" th:text="'Change ' + ${change.id()}">Change 1</li></ol></nav>
+      <nav class="eyebrow" aria-label="Breadcrumb"><ol class="breadcrumb"><li th:text="${page.multi()} ? ${'Realm ' + page.realm()} : 'Monitoring'">Monitoring</li><li><a th:href="@{${page.link('/changes')}}">Changes</a></li><li aria-current="page" th:text="'Change ' + ${change.id()}">Change 1</li></ol></nav>
       <h1 th:text="'Change ' + ${change.id()}">Change 1</h1>
       <p class="page-sub">Detected <time th:replace="~{fragments/page :: when(${change.detectedAt()})}"></time> · snapshot <span th:text="${change.previous().id()}">1</span> → snapshot <span th:text="${change.current().id()}">2</span> · <span th:text="${fmt.plural(change.items().size(), 'change item')}">2 change items</span></p>
     </div>
@@ -46,7 +46,7 @@
     <ul class="rows">
       <li th:each="run : ${change.canaryRuns()}">
         <span class="row-icon" aria-hidden="true"><i class="pi pi-wave-pulse"></i></span>
-        <span class="row-main"><span><a th:href="@{'/canary#run-' + ${run.id()}}" th:text="'Canary run ' + ${run.id()}">Canary run 3</a> <span th:text="'(' + ${#strings.toLowerCase(fmt.canaryOutcome(run.outcome()))} + ', ' + ${fmt.time(run.startedAt())} + ')'">(failed)</span><th:block th:each="opened : ${run.opened()}"> opened <a th:href="@{/problems/{id}(id=${opened.id()})}" th:text="'problem ' + ${opened.id()}">problem 2</a></th:block></span></span>
+        <span class="row-main"><span><a th:href="@{${page.link('/canary#run-' + run.id())}}" th:text="'Canary run ' + ${run.id()}">Canary run 3</a> <span th:text="'(' + ${#strings.toLowerCase(fmt.canaryOutcome(run.outcome()))} + ', ' + ${fmt.time(run.startedAt())} + ')'">(failed)</span><th:block th:each="opened : ${run.opened()}"> opened <a th:href="@{/problems/{id}(id=${opened.id()})}" th:text="'problem ' + ${opened.id()}">problem 2</a></th:block></span></span>
         <strong class="badge" th:classappend="${'badge-' + fmt.canaryStyle(run.outcome())}" th:text="${fmt.canaryOutcome(run.outcome())}">Failed</strong>
       </li>
     </ul>

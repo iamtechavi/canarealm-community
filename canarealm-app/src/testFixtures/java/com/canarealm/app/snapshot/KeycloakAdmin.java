@@ -56,6 +56,14 @@ public final class KeycloakAdmin {
         send(request(path).DELETE(), 204);
     }
 
+    public void createRealm(String body) {
+        send(HttpRequest.newBuilder(URI.create(serverUrl + "/admin/realms"))
+                .header("Authorization", "Bearer " + token())
+                .header("Content-Type", "application/json")
+                .timeout(Duration.ofSeconds(60))
+                .POST(BodyPublishers.ofString(body)), 201);
+    }
+
     public String clientScopeId(String name) {
         for (JsonNode scope : get("/client-scopes")) {
             if (scope.path("name").asString().equals(name)) {

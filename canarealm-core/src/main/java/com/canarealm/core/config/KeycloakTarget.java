@@ -6,7 +6,9 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
 public record KeycloakTarget(
@@ -14,13 +16,23 @@ public record KeycloakTarget(
         String realm,
         ClientCredentials reader,
         ClientCredentials canary,
-        Duration checkInterval) {
+        Duration checkInterval,
+        String readerRealm,
+        List<String> otherSecrets) {
 
     public static final Duration MIN_CHECK_INTERVAL = Duration.ofSeconds(10);
+
+    public KeycloakTarget(URI url, String realm, ClientCredentials reader, ClientCredentials canary,
+            Duration checkInterval) {
+        this(url, realm, reader, canary, checkInterval, null, List.of());
+    }
 
     public KeycloakTarget {
         url = normalizeUrl(url);
         realm = requireText(realm, "realm");
+        readerRealm = readerRealm == null || readerRealm.isBlank() ? null : requireText(readerRealm, "reader realm");
+        otherSecrets = otherSecrets == null ? List.of()
+                : otherSecrets.stream().filter(secret -> secret != null && !secret.isBlank()).distinct().toList();
         if (reader == null) {
             throw new IllegalArgumentException("reader client credentials must be set");
         }
@@ -45,6 +57,52 @@ public record KeycloakTarget(
 
     public URI adminRealmUri() {
         return URI.create(url + "/admin/realms/" + encodePathSegment(realm));
+    }
+
+    @Override
+    public String readerRealm() {
+        return readerRealm == null ? realm : readerRealm;
+    }
+
+    public URI readerRealmUri() {
+        return URI.create(url + "/realms/" + encodePathSegment(readerRealm()));
+    }
+
+    public boolean readerInRealm() {
+        return readerRealm().equals(realm);
+    }
+
+    public boolean readerFollowsRealm() {
+        return readerRealm == null;
+    }
+
+    public KeycloakTarget forRealm(String name, ClientCredentials realmCanary) {
+        String reader = readerFollowsRealm() ? null : readerRealm;
+        return new KeycloakTarget(url, name, this.reader, realmCanary == null ? new ClientCredentials(canary.clientId(), "")
+                : realmCanary, checkInterval, reader, knownSecrets());
+    }
+
+    public KeycloakTarget withSecrets(List<String> secrets) {
+        List<String> all = new ArrayList<>(otherSecrets);
+        all.addAll(secrets);
+        return new KeycloakTarget(url, realm, reader, canary, checkInterval, readerRealm, all);
+    }
+
+    public List<String> knownSecrets() {
+        List<String> all = new ArrayList<>();
+        all.add(reader.clientSecret());
+        if (canary.hasSecret()) {
+            all.add(canary.clientSecret());
+        }
+        otherSecrets.stream().filter(secret -> !all.contains(secret)).forEach(all::add);
+        return List.copyOf(all);
+    }
+
+    @Override
+    public String toString() {
+        return "KeycloakTarget[url=" + url + ", realm=" + realm + ", reader=" + reader + ", canary=" + canary
+                + ", checkInterval=" + checkInterval + ", readerRealm=" + readerRealm() + ", otherSecrets="
+                + otherSecrets.size() + "]";
     }
 
     public record ClientCredentials(String clientId, String clientSecret) {

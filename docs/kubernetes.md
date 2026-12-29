@@ -127,6 +127,9 @@ the address Keycloak uses for itself instead (see [Troubleshooting](install.md#t
 | `keycloak.realm` | required | The watched realm |
 | `keycloak.checkInterval` | `PT5M` | Time between two checks, `PT5M` or `5m`; at least 10 seconds |
 | `keycloak.readerClientId`, `keycloak.canaryClientId` | `canarealm-reader`, `canarealm-canary` | The Client IDs |
+| `keycloak.realms` | `[]` | More realms to watch (Canarealm Pro), see [realms.md](realms.md) |
+| `keycloak.allRealms`, `keycloak.excludeRealms` | `false`, `[master]` | Watch every realm the reader can list, except these (Canarealm Pro) |
+| `keycloak.readerRealm` | empty | The realm of the reader client; `master` for one reader of several realms |
 | `secrets.existingSecret` | required | The name of the Secret above |
 | `admin.username` | `admin` | The user name for the web interface |
 | `publicUrl` | empty | The address users type, for example `https://canarealm.example.com` |

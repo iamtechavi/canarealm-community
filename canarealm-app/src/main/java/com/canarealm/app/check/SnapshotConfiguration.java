@@ -3,6 +3,8 @@
 package com.canarealm.app.check;
 
 import com.canarealm.app.alert.AlertChannels;
+import com.canarealm.app.config.KeycloakTargetConfiguration;
+import com.canarealm.app.realms.RealmStates;
 import com.canarealm.core.analysis.AnalysisStore;
 import com.canarealm.core.analysis.ChangeAnalyzer;
 import com.canarealm.core.analysis.FixNotes;
@@ -21,9 +23,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -38,14 +44,18 @@ public class SnapshotConfiguration {
     }
 
     @Bean
-    RealmCollector realmCollector(KeycloakAdminApi api) {
-        return new RealmCollector(api);
+    RealmStates realmStates(KeycloakTarget target) {
+        return new RealmStates(target);
+    }
+
+    @Bean
+    RealmCollector realmCollector(KeycloakAdminApi api, KeycloakTarget target) {
+        return collector(api, target);
     }
 
     @Bean
     RealmNormalizer realmNormalizer(KeycloakTarget target) {
-        return new RealmNormalizer(new SecretMasker(
-                List.of(target.reader().clientSecret(), target.canary().clientSecret())));
+        return new RealmNormalizer(new SecretMasker(target.knownSecrets()));
     }
 
     @Bean
@@ -68,19 +78,53 @@ public class SnapshotConfiguration {
     ChangeAnalyzer changeAnalyzer(KeycloakTarget target, KeycloakAdminApi api, AnalysisStore store,
             AlertChannels channels, ProblemProperties problems, RiskRules rules, Clock clock,
             ObjectProvider<FixNotes> fixNotes) {
-        return new ChangeAnalyzer(target, new AdminEventReader(api), store, rules.rules(), channels.names(), clock,
-                Set.copyOf(problems.accepted()), (change, problem) -> fixNotes.orderedStream()
-                        .map(note -> note.note(change, problem)).flatMap(Optional::stream).findFirst());
+        return analyzer(target, api, store, channels, problems, rules, clock, fixNotes);
     }
 
     @Bean
     SnapshotRecorder snapshotRecorder(KeycloakTarget target, RealmCollector collector, RealmNormalizer normalizer,
-            SnapshotStore store, ChangeAnalyzer analyzer, Clock clock) {
-        return new SnapshotRecorder(target, collector, normalizer, store, clock, analyzer);
+            SnapshotStore store, ChangeAnalyzer analyzer, Clock clock, RealmStates states) {
+        return new SnapshotRecorder(target, states.tracking(target.realm(), collector), normalizer, store, clock, analyzer);
     }
 
     @Bean
-    CheckRunner checkRunner(SnapshotRecorder recorder, KeycloakTarget target, ObjectProvider<AfterCheck> afterChecks) {
-        return new CheckRunner(recorder, target, () -> afterChecks.orderedStream().toList());
+    CheckRunner checkRunner(SnapshotRecorder recorder, KeycloakTarget target, ObjectProvider<AfterCheck> afterChecks,
+            RealmStates states) {
+        return new CheckRunner(recorder, target, hooks(states, afterChecks));
+    }
+
+    public static Supplier<List<AfterCheck>> hooks(RealmStates states, ObjectProvider<AfterCheck> afterChecks) {
+        AfterCheck tracking = states::checked;
+        return () -> Stream.concat(Stream.of(tracking), afterChecks.orderedStream()).toList();
+    }
+
+    @Bean
+    RealmWatch primaryRealmWatch(KeycloakTarget target, KeycloakAdminApi api, RealmCollector collector,
+            CheckRunner runner) {
+        return new RealmWatch(target.realm(), target, api, collector, runner);
+    }
+
+    @Bean
+    ApplicationListener<ApplicationReadyEvent> watchedRealmsStartupLog(WatchedRealms realms, KeycloakTarget target) {
+        return event -> {
+            log.info(KeycloakTargetConfiguration.startupLine(target, realms.settings(), realms.refusal()));
+            realms.startupLog();
+        };
+    }
+
+    public static RealmCollector collector(KeycloakAdminApi api, KeycloakTarget target) {
+        if (RealmStates.MASTER.equals(target.readerRealm())) {
+            return new RealmCollector(api, RealmCollector.DEFAULT_PAGE_SIZE, RealmCollector.masterRealmRole(target.realm()),
+                    "docs/realms.md");
+        }
+        return new RealmCollector(api);
+    }
+
+    public static ChangeAnalyzer analyzer(KeycloakTarget target, KeycloakAdminApi api, AnalysisStore store,
+            AlertChannels channels, ProblemProperties problems, RiskRules rules, Clock clock,
+            ObjectProvider<FixNotes> fixNotes) {
+        return new ChangeAnalyzer(target, new AdminEventReader(api), store, rules.rules(), channels.names(), clock,
+                Set.copyOf(problems.accepted()), (change, problem) -> fixNotes.orderedStream()
+                        .map(note -> note.note(change, problem)).flatMap(Optional::stream).findFirst());
     }
 }

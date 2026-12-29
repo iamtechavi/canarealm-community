@@ -1,8 +1,9 @@
 # Canarealm Keycloak lab
 
 A throw-away Keycloak for developing and demonstrating Canarealm: Keycloak 26.8.3 (dev mode) on
-Postgres 17.12, a Mailpit SMTP catcher, and two realms that are imported automatically: `shop`, the realm
-Canarealm watches, and `staff`, whose users sign in to Canarealm's web interface. Scripts in `scripts/`
+Postgres 17.12, a Mailpit SMTP catcher, and three realms that are imported automatically: `shop`, the realm
+Canarealm watches, `partners`, a second realm for watching several realms (Pro), and `staff`, whose users
+sign in to Canarealm's web interface. Scripts in `scripts/`
 break the `shop` realm's tokens on purpose (the incident Canarealm exists to catch) and fix them again,
 and make and undo the risky changes the Pro risk rules report.
 
@@ -15,15 +16,15 @@ and make and undo the risky changes the Pro risk rules report.
 Run these from the **repository root**:
 
 ```bash
-docker compose -f docker/keycloak/docker-compose.yml up -d     # start (first start imports "shop" and "staff")
+docker compose -f docker/keycloak/docker-compose.yml up -d     # start (first start imports "shop", "partners" and "staff")
 docker/keycloak/scripts/wait-for-keycloak.sh                   # block until Keycloak is ready
 docker compose -f docker/keycloak/docker-compose.yml down      # stop, keep the database
 docker compose -f docker/keycloak/docker-compose.yml down -v   # stop and wipe everything
 ```
 
 The compose project is called `canarealm-lab`, and its containers are `canarealm-postgres`,
-`canarealm-keycloak` and `canarealm-mailpit`. Keycloak imports every file in `realm/` (`shop-realm.json`
-and `staff-realm.json`), and **only when the database is empty**: a realm that already exists is not
+`canarealm-keycloak` and `canarealm-mailpit`. Keycloak imports every file in `realm/` (`shop-realm.json`,
+`partners-realm.json` and `staff-realm.json`), and **only when the database is empty**: a realm that already exists is not
 touched. After you edit a realm file, or when a lab started before `staff-realm.json` existed has no
 `staff` realm, run `down -v` and then `up -d`.
 
@@ -412,6 +413,71 @@ docker logs -f canarealm-app
 - A build from the community source names the image `canarealm-community:<version>`; the official build
   names it `ghcr.io/iamtechavi/canarealm:<version>`.
 
+## Several realms (Pro)
+
+Watching several realms is a Pro feature (see [docs/realms.md](../../docs/realms.md)). The lab has what it
+needs:
+
+- **Realm `partners`** (`realm/partners-realm.json`), imported next to `shop`. It has admin events on, the
+  clients `partner-app` (public) and `partner-api` (confidential, owns the roles `invoices:read` and
+  `invoices:write`), and its own canary client `canarealm-canary` with the secret
+  `canarealm-partners-canary-lab-secret`, whose service account holds `canarealm-canary-role` and
+  `invoices:read`. It has no reader client: the master reader reads it. `shop-realm.json` is unchanged, so
+  the `shop` hashes (`2f32a6bb0a16` pristine) stay the same.
+- **`scripts/setup-master-reader.sh [--add] [--discover] [--remove] [REALM...]`** creates the read-only
+  client `canarealm-reader` in the **master** realm (secret `canarealm-master-reader-lab-secret`), with Full
+  scope allowed off, `kc-admin-api` as a default scope, and one master realm role, `canarealm-reader-realms`,
+  on its service account and in its dedicated scope. The role holds `view-realm`, `view-clients`,
+  `view-events` and `view-identity-providers` of `<realm>-realm` for each named realm (default
+  `shop partners`). Named realms replace the earlier list; `--add` keeps it and adds to it. `--discover`
+  also gives `view-clients` of `master-realm`, so that Canarealm can report realms it has no roles of.
+  Idempotent; `--remove` deletes the client and the role.
+- **`scripts/check-master-reader.sh [REALM...]`** logs in as the master reader and runs the probe matrix of
+  `check-reader.sh` on every realm it should watch (the named ones, or every realm it can list or discover,
+  without `master` and `staff`): the reads must answer 200, users, secrets and writes 403, and creating a
+  realm 403. A realm it cannot read is reported with the roles to give. Exits 0 when all is as expected,
+  2 when only some realms cannot be read, 1 on any unexpected answer.
+- **`scripts/create-lab-realm.sh [--remove] [NAME]`** creates a small realm (default `extra`) while
+  Canarealm runs, with no reader roles, to show what happens to a new realm. `--remove` deletes it.
+- **`canarealm/application-multi.yml`**, for the profiles `local,multi`: also watch `partners`, skip `master`
+  and `staff` when all realms are on, read with the master reader, and run a canary in `partners` that
+  expects `canarealm-canary-role` and the audience `partner-api`. `application-local.yml` is not changed.
+
+The demo, with the jar (see [The web interface in the lab](#the-web-interface-in-the-lab)) and a Canarealm
+Pro license key in a file:
+
+```bash
+docker compose -f docker/keycloak/docker-compose.yml up -d --pull never
+docker/keycloak/scripts/wait-for-keycloak.sh
+docker/keycloak/scripts/setup-master-reader.sh
+docker/keycloak/scripts/check-master-reader.sh
+SPRING_PROFILES_ACTIVE=local,multi SPRING_CONFIG_ADDITIONAL_LOCATION=file:docker/keycloak/canarealm/ \
+  CANAREALM_LICENSE_FILE=/path/to/license.key CANAREALM_KEYCLOAK_CHECKINTERVAL=15s \
+  CANAREALM_KEYCLOAK_ALLREALMS=true java -jar canarealm-app/build/libs/canarealm-app-0.1.0-SNAPSHOT.jar
+```
+
+1. The log says `configured for all realms at http://localhost:8180 (first realm 'shop', also 'partners'
+   and every realm the reader can list, except master, staff)`, and the first round stores the first
+   snapshot of each realm. The top bar of the web interface has the realm switcher, and **All realms** lists
+   both.
+2. `KC_REALM=partners docker/keycloak/scripts/break-tokens.sh` opens a DANGER problem in `partners` only,
+   with the mail `[Canarealm] DANGER realm partners: Role SALES_MANAGER was added to client scope 'roles'`
+   in Mailpit; the canary of `partners` fails, the one of `shop` passes. `break-tokens.sh` without
+   `KC_REALM` does the same in `shop` only.
+3. `docker/keycloak/scripts/create-lab-realm.sh` creates `extra`. With no roles, the reader cannot see it.
+   `docker/keycloak/scripts/setup-master-reader.sh --add extra` gives the roles, and the next round logs
+   `New realm 'extra' at http://localhost:8180: Canarealm watches it from now on`. Give only `view-realm` by
+   hand in the admin console first to see the "cannot be read" warning with the missing roles instead.
+4. For Undo in `partners`, give the writer the roles of `partners-realm` too:
+   `KC_REALM=partners docker/keycloak/scripts/setup-writer.sh` (it keeps the `shop-realm` roles). Undoing
+   the `partners` change writes to `partners` only.
+5. Without the license key, or in a build from the community source, Canarealm watches only `shop` and says
+   why in the log, on the dashboard and in Settings.
+
+Clean up with `docker/keycloak/scripts/create-lab-realm.sh --remove`,
+`docker/keycloak/scripts/setup-master-reader.sh --remove` and `KC_REALM=partners
+docker/keycloak/scripts/fix-tokens.sh --delete-role`, or simply `down -v`.
+
 ## Scripts
 
 They need bash 3.2+, `curl`, `jq` and `base64`, and they run from any directory. Each one sources
@@ -426,6 +492,9 @@ They need bash 3.2+, `curl`, `jq` and `base64`, and they run from any directory.
 | `scripts/verify-incident.sh` | End-to-end self-test with `PASS`/`FAIL` lines: baseline (all four tokens have `realm_access` + `resource_access`), then break (none have them, while the reader can still use the admin API), then fix (all have them again). It then runs `fix-tokens.sh` once more as cleanup (with `--delete-role` if this run created `SALES_MANAGER`) and prints `RESULT` last. Exit code 0 only if everything, cleanup included, passed. If the script stops early (error, Ctrl-C), an EXIT trap runs the same cleanup. |
 | `scripts/risky-change.sh <rule> [--undo \| --prepare \| --fix]` | **Makes one risky change** for a Pro risk rule (rules 4 to 12, by number, short name or rule id) in realm `shop`, or undoes it with `--undo`; see [The Pro risk rules in the lab](#the-pro-risk-rules-in-the-lab). Idempotent. After `--undo` the realm is back at the lab import. `--prepare` and `--fix` are only for `brute-force` (explained there). Creates only the temporary identity provider `lab-risky-idp`, which `--undo` deletes. |
 | `scripts/setup-writer.sh [--remove]` | Creates the Undo writer `canarealm-writer` in the **master** realm with only the roles `manage-clients`, `manage-realm` and `manage-identity-providers` of the master client `shop-realm`; see [Undo in the lab](#undo-in-the-lab). Idempotent, never changes an existing secret, does not touch realm `shop`. `--remove` deletes the client. |
+| `scripts/setup-master-reader.sh [--add] [--discover] [--remove] [REALM...]` | Creates the read-only reader `canarealm-reader` in the **master** realm for watching several realms; see [Several realms (Pro)](#several-realms-pro). Idempotent, never changes an existing secret, does not touch the watched realms. |
+| `scripts/check-master-reader.sh [REALM...]` | Probe matrix of the master reader on every realm it should watch; exits 2 when some realms cannot be read yet. |
+| `scripts/create-lab-realm.sh [--remove] [NAME]` | Creates (or removes) the small realm `extra` at run time, with no reader roles. |
 | `scripts/check-reader.sh` | Logs in as `canarealm-reader` and prints a matrix of admin endpoints. **need**: must answer 200. **limit**: needs more than read-only rights, so 403 is expected (documented). **deny**: users, secrets and every kind of change must answer 403. Three content checks follow: the realm representation is complete, client secrets are masked, and the `roles` scope mapping is readable. Exits 1 on any unexpected result. The admin token is used only to look up ids and request bodies, so a missing reader right still produces a full matrix. |
 
 The write probes in `check-reader.sh` are built to change nothing: the PUT probes send each object back
@@ -466,6 +535,10 @@ Environment overrides for the scripts (all optional):
 | `SHOP_API_CLIENT_SECRET` | `shop-api-lab-secret` (`risky-change.sh public-client --undo`) |
 | `WRITER_CLIENT_ID` / `WRITER_CLIENT_SECRET` | `canarealm-writer` / `canarealm-writer-lab-secret` (`setup-writer.sh`) |
 | `WRITER_ROLES` | `manage-clients manage-realm manage-identity-providers` (`setup-writer.sh`) |
+| `MASTER_READER_CLIENT_ID` / `MASTER_READER_CLIENT_SECRET` | `canarealm-reader` / `canarealm-master-reader-lab-secret` (`setup-master-reader.sh`, `check-master-reader.sh`) |
+| `MASTER_READER_ROLE` | `canarealm-reader-realms` |
+| `READER_REALMS` | `shop partners` (`setup-master-reader.sh` without realm names) |
+| `READER_EXCLUDE` | `master staff` (`check-master-reader.sh`) |
 
 ## Background notes
 

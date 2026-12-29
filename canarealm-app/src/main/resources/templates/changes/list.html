@@ -7,7 +7,7 @@
   <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
   <div class="page-head">
     <div>
-      <p class="eyebrow">Monitoring</p>
+      <p class="eyebrow" th:text="${page.multi()} ? ${'Realm ' + page.realm()} : 'Monitoring'">Monitoring</p>
       <h1>Changes</h1>
       <p class="page-sub">Each change is a saved snapshot that differs from the one before it. Newest first.</p>
     </div>

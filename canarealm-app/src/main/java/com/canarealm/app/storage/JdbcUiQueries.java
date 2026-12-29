@@ -18,6 +18,7 @@ import com.canarealm.app.storage.UiRows.ProblemDetail;
 import com.canarealm.app.storage.UiRows.ProblemFilterCounts;
 import com.canarealm.app.storage.UiRows.ProblemLink;
 import com.canarealm.app.storage.UiRows.ProblemPage;
+import com.canarealm.app.storage.UiRows.RealmRow;
 import com.canarealm.app.storage.UiRows.Snapshot;
 import com.canarealm.app.storage.UiRows.SnapshotCounts;
 import com.canarealm.app.storage.UiRows.WhoEvent;
@@ -76,6 +77,40 @@ public class JdbcUiQueries {
                 .optional();
     }
 
+    public List<RealmRow> realms(URI serverUrl) {
+        return jdbc.sql("SELECT id, server_url, name FROM realm WHERE server_url = :serverUrl ORDER BY id")
+                .param("serverUrl", serverUrl.toString())
+                .query((rs, row) -> realmRow(rs))
+                .list();
+    }
+
+    public Optional<RealmRow> realm(long realmId) {
+        return realmOf("SELECT id, server_url, name FROM realm WHERE id = :id", realmId);
+    }
+
+    public Optional<RealmRow> realmOfProblem(long problemId) {
+        return realmOf("SELECT r.id, r.server_url, r.name FROM problem p JOIN realm r ON r.id = p.realm_id WHERE p.id = :id",
+                problemId);
+    }
+
+    public Optional<RealmRow> realmOfChange(long changeId) {
+        return realmOf("SELECT r.id, r.server_url, r.name FROM change c JOIN realm r ON r.id = c.realm_id WHERE c.id = :id",
+                changeId);
+    }
+
+    public Optional<RealmRow> realmOfUndoRun(long runId) {
+        return realmOf("SELECT r.id, r.server_url, r.name FROM undo_run u JOIN realm r ON r.id = u.realm_id WHERE u.id = :id",
+                runId);
+    }
+
+    private Optional<RealmRow> realmOf(String sql, long id) {
+        return jdbc.sql(sql).param("id", id).query((rs, row) -> realmRow(rs)).optional();
+    }
+
+    private static RealmRow realmRow(ResultSet rs) throws SQLException {
+        return new RealmRow(rs.getLong("id"), rs.getString("server_url"), rs.getString("name"));
+    }
+
     public Optional<CheckRun> lastCheck(long realmId) {
         return checkRun(realmId, "");
     }
@@ -129,6 +164,19 @@ public class JdbcUiQueries {
                     counts.put(rs.getString("severity"), rs.getInt("n"));
                 });
         return new ProblemCounts(counts.getOrDefault("danger", 0), counts.getOrDefault("warning", 0));
+    }
+
+    public Map<Long, ProblemCounts> openCountsByRealm() {
+        Map<Long, Map<String, Integer>> counts = new HashMap<>();
+        jdbc.sql("SELECT realm_id, severity, COUNT(*) AS n FROM problem WHERE state = 'open' GROUP BY realm_id, severity")
+                .query(rs -> {
+                    counts.computeIfAbsent(rs.getLong("realm_id"), id -> new HashMap<>())
+                            .put(rs.getString("severity"), rs.getInt("n"));
+                });
+        Map<Long, ProblemCounts> result = new HashMap<>();
+        counts.forEach((id, bySeverity) -> result.put(id, new ProblemCounts(bySeverity.getOrDefault("danger", 0),
+                bySeverity.getOrDefault("warning", 0))));
+        return result;
     }
 
     public ChangesToday changesSince(long realmId, Instant since) {

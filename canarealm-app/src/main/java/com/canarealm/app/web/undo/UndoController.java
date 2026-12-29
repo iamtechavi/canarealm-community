@@ -14,8 +14,8 @@ import com.canarealm.app.storage.UndoRows.RunPage;
 import com.canarealm.app.storage.UndoRows.Step;
 import com.canarealm.app.web.Formats;
 import com.canarealm.app.web.Pages;
+import com.canarealm.app.web.ScopedRealm;
 import com.canarealm.app.web.security.SignedInUser;
-import com.canarealm.core.config.KeycloakTarget;
 import com.canarealm.core.snapshot.CanonicalJson;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -60,16 +60,13 @@ public class UndoController {
     private final ObjectProvider<UndoDesk> desk;
     private final JdbcUndoStore store;
     private final JdbcUiQueries queries;
-    private final KeycloakTarget target;
     private final Formats formats;
     private final SecureRandom random = new SecureRandom();
 
-    public UndoController(ObjectProvider<UndoDesk> desk, JdbcUndoStore store, JdbcUiQueries queries,
-            KeycloakTarget target, Clock clock) {
+    public UndoController(ObjectProvider<UndoDesk> desk, JdbcUndoStore store, JdbcUiQueries queries, Clock clock) {
         this.desk = desk;
         this.store = store;
         this.queries = queries;
-        this.target = target;
         this.formats = new Formats(clock);
     }
 
@@ -92,17 +89,18 @@ public class UndoController {
 
     @GetMapping("/changes/{id}/undo")
     String preview(@PathVariable("id") long id, @RequestParam(name = "problem", required = false) Long problem,
-            @RequestParam(name = "deletions", required = false) String deletions, Model model,
+            @RequestParam(name = "deletions", required = false) String deletions, ScopedRealm scope, Model model,
             HttpServletRequest request, HttpServletResponse response) {
-        return page(id, new UndoRequest(problem, "skip".equals(deletions)), "undo/preview", model, request, response);
+        return page(id, new UndoRequest(problem, "skip".equals(deletions)), "undo/preview", scope, model, request,
+                response);
     }
 
     @GetMapping("/changes/{id}/undo/confirm")
     String confirm(@PathVariable("id") long id, @RequestParam(name = "problem", required = false) Long problem,
-            @RequestParam(name = "deletions", required = false) String deletions, Model model,
+            @RequestParam(name = "deletions", required = false) String deletions, ScopedRealm scope, Model model,
             HttpServletRequest request, HttpServletResponse response) {
         UndoRequest options = new UndoRequest(problem, "skip".equals(deletions));
-        String view = page(id, options, "undo/confirm", model, request, response);
+        String view = page(id, options, "undo/confirm", scope, model, request, response);
         if (model.getAttribute("preview") instanceof UndoPreview preview && !preview.runnable()) {
             return "redirect:/changes/" + id + "/undo" + options.query();
         }
@@ -111,7 +109,8 @@ public class UndoController {
 
     @PostMapping("/changes/{id}/undo")
     String submit(@PathVariable("id") long id, @RequestParam Map<String, String> form, Authentication authentication,
-            Model model, HttpServletRequest request, HttpServletResponse response, RedirectAttributes redirect) {
+            ScopedRealm scope, Model model, HttpServletRequest request, HttpServletResponse response,
+            RedirectAttributes redirect) {
         UndoDesk undo = desk.getIfAvailable();
         if (undo == null) {
             return Pages.notFound(response, model, "There is no undo in this Canarealm.");
@@ -130,11 +129,11 @@ public class UndoController {
                 return "redirect:/undo/" + sent;
             }
             if (inFlight(session, once)) {
-                Optional<Run> running = realmId().flatMap(store::runningRun);
+                Optional<Run> running = scope.realmId().flatMap(store::runningRun);
                 redirect.addFlashAttribute("message", "This undo was already sent and is still running."
                         + (running.isPresent() ? " Here is its progress." : " Its result is in the Undo history."));
                 redirect.addFlashAttribute("messageStyle", "info");
-                return running.map(run -> "redirect:/undo/" + run.id()).orElse("redirect:/undo");
+                return running.map(run -> "redirect:/undo/" + run.id()).orElse("redirect:" + scope.link("/undo"));
             }
             redirect.addFlashAttribute("message", expired());
             redirect.addFlashAttribute("messageStyle", "warning");
@@ -169,7 +168,7 @@ public class UndoController {
             }
             case INVALID_CONFIRMATION -> {
                 response.setStatus(HttpStatus.BAD_REQUEST.value());
-                show(result.preview(), "undo/confirm", model, request, result.errors(), typed);
+                show(result.preview(), "undo/confirm", scope, model, request, result.errors(), typed);
                 return "undo/confirm";
             }
             case NOT_FOUND -> {
@@ -184,8 +183,8 @@ public class UndoController {
     }
 
     @GetMapping("/undo/{id}")
-    String result(@PathVariable("id") long id, Model model, HttpServletResponse response) {
-        Optional<Long> realm = realmId();
+    String result(@PathVariable("id") long id, ScopedRealm scope, Model model, HttpServletResponse response) {
+        Optional<Long> realm = scope.realmId();
         Optional<Run> found = desk.getIfAvailable() == null ? Optional.empty()
                 : realm.flatMap(realmId -> store.run(realmId, id));
         if (found.isEmpty()) {
@@ -199,16 +198,16 @@ public class UndoController {
     }
 
     @GetMapping("/undo")
-    String history(@RequestParam(name = "page", required = false) Integer page, Model model,
+    String history(@RequestParam(name = "page", required = false) Integer page, ScopedRealm scope, Model model,
             HttpServletResponse response) {
         if (desk.getIfAvailable() == null) {
             return Pages.notFound(response, model, "There is no undo in this Canarealm.");
         }
         int current = Pages.page(page);
-        RunPage runs = realmId().map(realm -> store.runs(realm, (current - 1) * Pages.PAGE_SIZE, Pages.PAGE_SIZE))
+        RunPage runs = scope.realmId().map(realm -> store.runs(realm, (current - 1) * Pages.PAGE_SIZE, Pages.PAGE_SIZE))
                 .orElse(new RunPage(List.of(), 0));
         model.addAttribute("rows", runs.runs().stream().map(UndoController::row).toList());
-        model.addAttribute("pager", new Pages.Pager("/undo", "", current, runs.total(), Pages.PAGE_SIZE));
+        model.addAttribute("pager", new Pages.Pager("/undo", scope.query(), current, runs.total(), Pages.PAGE_SIZE));
         model.addAttribute("title", "Undo history");
         return "undo/history";
     }
@@ -221,8 +220,8 @@ public class UndoController {
         return new HistoryRow(run, outcome[0], outcome[1], steps);
     }
 
-    private String page(long id, UndoRequest options, String view, Model model, HttpServletRequest request,
-            HttpServletResponse response) {
+    private String page(long id, UndoRequest options, String view, ScopedRealm scope, Model model,
+            HttpServletRequest request, HttpServletResponse response) {
         UndoDesk undo = desk.getIfAvailable();
         if (undo == null) {
             return Pages.notFound(response, model, "There is no undo in this Canarealm.");
@@ -231,11 +230,11 @@ public class UndoController {
         if (preview.isEmpty()) {
             return Pages.notFound(response, model, "There is no change " + id + " in this Canarealm.");
         }
-        show(preview.get(), view, model, request, Map.of(), Map.of());
+        show(preview.get(), view, scope, model, request, Map.of(), Map.of());
         return view;
     }
 
-    private void show(UndoPreview preview, String view, Model model, HttpServletRequest request,
+    private void show(UndoPreview preview, String view, ScopedRealm scope, Model model, HttpServletRequest request,
             Map<String, String> errors, Map<String, String> typed) {
         model.addAttribute("preview", preview);
         model.addAttribute("errors", errors);
@@ -246,7 +245,7 @@ public class UndoController {
             model.addAttribute("once", issue(request.getSession(), preview));
         }
         Long problemId = preview.request().problemId();
-        model.addAttribute("problemId", problemId != null && realmId()
+        model.addAttribute("problemId", problemId != null && scope.realmId()
                 .flatMap(realm -> queries.problem(realm, problemId)).isPresent() ? problemId : null);
         model.addAttribute("title", ("undo/confirm".equals(view) ? "Confirm undo of change " : "Undo change ")
                 + preview.changeId());
@@ -431,10 +430,6 @@ public class UndoController {
     private static String expired() {
         return "Not run: this confirmation is no longer valid (older than " + ONCE_LIFETIME.toMinutes()
                 + " minutes, or the plan changed). Nothing was changed. Look at the plan again.";
-    }
-
-    private Optional<Long> realmId() {
-        return queries.realmId(target.url(), target.realm());
     }
 
     private static Long number(String value) {

@@ -119,7 +119,7 @@ class CheckRunnerTest {
         List<CheckResult> seen = new ArrayList<>();
         CheckRunner hooked = new CheckRunner(new SnapshotRecorder(TARGET, () -> source.get().collect(),
                 new RealmNormalizer(new SecretMasker(List.of(SECRET))), database.store(), Clock.systemUTC()), TARGET,
-                () -> List.of(seen::add, result -> {
+                () -> List.of((realm, result) -> seen.add(result), (realm, result) -> {
                     throw new IllegalStateException("boom");
                 }));
 
@@ -137,7 +137,7 @@ class CheckRunnerTest {
         List<CheckResult> seen = new ArrayList<>();
         SnapshotRecorder recorder = new SnapshotRecorder(TARGET, () -> source.get().collect(),
                 new RealmNormalizer(new SecretMasker(List.of(SECRET))), database.store(), Clock.systemUTC());
-        CheckRunner hooked = new CheckRunner(recorder, TARGET, () -> List.of(seen::add));
+        CheckRunner hooked = new CheckRunner(recorder, TARGET, () -> List.of((realm, result) -> seen.add(result)));
         hooked.run();
 
         Optional<CheckRunner.AfterWrite<String>> written = hooked.afterWrite(() -> {

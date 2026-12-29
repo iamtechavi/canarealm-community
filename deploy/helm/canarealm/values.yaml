@@ -10,8 +10,13 @@ fullnameOverride: ""
 keycloak:
   url: ""
   realm: ""
+  realms: []
+  allRealms: false
+  excludeRealms:
+    - master
   checkInterval: PT5M
   readerClientId: canarealm-reader
+  readerRealm: ""
   canaryClientId: canarealm-canary
 
 secrets:

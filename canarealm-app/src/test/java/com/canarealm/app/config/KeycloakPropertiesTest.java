@@ -10,7 +10,16 @@ import com.canarealm.app.config.KeycloakProperties.Client;
 import com.canarealm.core.config.KeycloakTarget;
 import java.net.URI;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.core.env.MutablePropertySources;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -82,5 +91,78 @@ class KeycloakPropertiesTest {
         assertThat(properties("http://localhost:8180", Duration.ofMinutes(5)).toString())
                 .contains("canarealm-reader", "canarealm-canary")
                 .doesNotContain("reader-secret", "canary-secret");
+    }
+
+    private static final Map<String, Object> BASE = Map.of("CANAREALM_KEYCLOAK_URL", "https://sso.example.com",
+            "CANAREALM_KEYCLOAK_READER_CLIENTID", "canarealm-reader", "CANAREALM_KEYCLOAK_READER_CLIENTSECRET", "r-secret",
+            "CANAREALM_KEYCLOAK_CANARY_CLIENTID", "canarealm-canary", "CANAREALM_KEYCLOAK_CHECKINTERVAL", "PT5M");
+
+    private static KeycloakProperties fromEnvironment(Map<String, Object> more) {
+        Map<String, Object> env = new HashMap<>(BASE);
+        env.putAll(more);
+        MutablePropertySources sources = new MutablePropertySources();
+        sources.addFirst(new SystemEnvironmentPropertySource(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, env));
+        return new Binder(ConfigurationPropertySources.from(sources)).bind("canarealm.keycloak", KeycloakProperties.class)
+                .get();
+    }
+
+    @Test
+    void theSingleRealmVariableKeepsItsMeaning() {
+        KeycloakProperties properties = fromEnvironment(Map.of("CANAREALM_KEYCLOAK_REALM", "shop"));
+
+        assertThat(properties.toTarget().realm()).isEqualTo("shop");
+        assertThat(properties.toTarget().readerRealm()).isEqualTo("shop");
+        assertThat(properties.toTarget().readerInRealm()).isTrue();
+        assertThat(properties.toRealmSettings().several()).isFalse();
+        assertThat(properties.excludeRealms()).containsExactly("master");
+        assertThat(properties.maxRealms()).isEqualTo(50);
+    }
+
+    @Test
+    void moreRealmsComeAsACommaListOrIndexedVariables() {
+        KeycloakProperties comma = fromEnvironment(Map.of("CANAREALM_KEYCLOAK_REALM", "shop",
+                "CANAREALM_KEYCLOAK_REALMS", "partners, hr", "CANAREALM_KEYCLOAK_READER_REALM", "master",
+                "CANAREALM_KEYCLOAK_ALLREALMS", "true", "CANAREALM_KEYCLOAK_EXCLUDEREALMS", "master,test-*",
+                "CANAREALM_KEYCLOAK_MAXREALMS", "20"));
+
+        assertThat(comma.toRealmSettings().listed()).containsExactly("shop", "partners", "hr");
+        assertThat(comma.allRealms()).isTrue();
+        assertThat(comma.toRealmSettings().exclude()).containsExactly("master", "test-*");
+        assertThat(comma.toRealmSettings().maxRealms()).isEqualTo(20);
+        assertThat(comma.toTarget().readerRealm()).isEqualTo("master");
+        assertThat(comma.toTarget().readerRealmUri()).isEqualTo(URI.create("https://sso.example.com/realms/master"));
+
+        KeycloakProperties indexed = fromEnvironment(Map.of("CANAREALM_KEYCLOAK_REALMS_0", "partners",
+                "CANAREALM_KEYCLOAK_REALMS_1", "hr,east"));
+        assertThat(indexed.toRealmSettings().primary()).isEqualTo("partners");
+        assertThat(indexed.toRealmSettings().listed()).containsExactly("partners", "hr,east");
+    }
+
+    @Test
+    void anEmptyExclusionVariableExcludesNothing() {
+        KeycloakProperties properties = fromEnvironment(Map.of("CANAREALM_KEYCLOAK_REALM", "shop",
+                "CANAREALM_KEYCLOAK_EXCLUDEREALMS", ""));
+
+        assertThat(properties.toRealmSettings().exclude()).isEmpty();
+    }
+
+    @Test
+    void yamlListsBindTheSameWay() {
+        Map<String, Object> yaml = new HashMap<>(Map.of("canarealm.keycloak.url", "https://sso.example.com",
+                "canarealm.keycloak.realm", "shop", "canarealm.keycloak.realms[0]", "partners",
+                "canarealm.keycloak.realms[1]", "hr", "canarealm.keycloak.reader.client-id", "canarealm-reader",
+                "canarealm.keycloak.reader.client-secret", "r-secret", "canarealm.keycloak.canary.client-id", "c",
+                "canarealm.keycloak.check-interval", "PT5M"));
+        KeycloakProperties properties = new Binder(new MapConfigurationPropertySource(yaml))
+                .bind("canarealm.keycloak", KeycloakProperties.class).get();
+
+        assertThat(properties.toRealmSettings().listed()).containsExactly("shop", "partners", "hr");
+        assertThat(properties.realms()).isEqualTo(List.of("partners", "hr"));
+    }
+
+    @Test
+    void withoutAnyRealmTheConversionNamesTheSetting() {
+        assertThatIllegalArgumentException().isThrownBy(() -> fromEnvironment(Map.of()).toTarget())
+                .withMessageStartingWith("no realm to watch: set canarealm.keycloak.realm (CANAREALM_KEYCLOAK_REALM)");
     }
 }

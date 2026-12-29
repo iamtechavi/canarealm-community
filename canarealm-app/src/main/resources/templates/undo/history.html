@@ -7,7 +7,7 @@
   <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
   <div class="page-head">
     <div>
-      <p class="eyebrow">Administration</p>
+      <p class="eyebrow" th:text="${page.multi()} ? ${'Realm ' + page.realm()} : 'Administration'">Administration</p>
       <h1>Undo history</h1>
       <p class="page-sub">Every undo that started, who started it and what happened. Canarealm never changes or deletes these records.</p>
     </div>

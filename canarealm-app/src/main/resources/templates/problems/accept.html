@@ -7,7 +7,7 @@
   <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
   <div class="page-head">
     <div>
-      <nav class="eyebrow" aria-label="Breadcrumb"><ol class="breadcrumb"><li>Monitoring</li><li><a th:href="@{/problems}">Problems</a></li><li><a th:href="@{/problems/{id}(id=${problem.id()})}" th:text="'Problem ' + ${problem.id()}">Problem 1</a></li><li aria-current="page">Accept</li></ol></nav>
+      <nav class="eyebrow" aria-label="Breadcrumb"><ol class="breadcrumb"><li th:text="${page.multi()} ? ${'Realm ' + page.realm()} : 'Monitoring'">Monitoring</li><li><a th:href="@{${page.link('/problems')}}">Problems</a></li><li><a th:href="@{/problems/{id}(id=${problem.id()})}" th:text="'Problem ' + ${problem.id()}">Problem 1</a></li><li aria-current="page">Accept</li></ol></nav>
       <h1 th:text="${problem.title()}">Role SALES_MANAGER was added to client scope 'roles'</h1>
     </div>
   </div>

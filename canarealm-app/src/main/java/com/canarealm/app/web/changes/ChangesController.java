@@ -9,8 +9,8 @@ import com.canarealm.app.storage.UiRows.ChangePage;
 import com.canarealm.app.storage.UiRows.SnapshotCounts;
 import com.canarealm.app.web.PageActions;
 import com.canarealm.app.web.Pages;
+import com.canarealm.app.web.ScopedRealm;
 import com.canarealm.app.web.undo.UndoController;
-import com.canarealm.core.config.KeycloakTarget;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -30,36 +30,33 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class ChangesController {
 
     private final JdbcUiQueries queries;
-    private final KeycloakTarget target;
     private final JdbcUndoStore undo;
     private final ObjectProvider<PageActions> actions;
 
-    public ChangesController(JdbcUiQueries queries, KeycloakTarget target, JdbcUndoStore undo,
-            ObjectProvider<PageActions> actions) {
+    public ChangesController(JdbcUiQueries queries, JdbcUndoStore undo, ObjectProvider<PageActions> actions) {
         this.queries = queries;
-        this.target = target;
         this.undo = undo;
         this.actions = actions;
     }
 
     @GetMapping("/changes")
-    String changes(@RequestParam(name = "page", required = false) Integer page, Model model) {
+    String changes(@RequestParam(name = "page", required = false) Integer page, ScopedRealm scope, Model model) {
         int current = Pages.page(page);
-        Optional<Long> realm = queries.realmId(target.url(), target.realm());
+        Optional<Long> realm = scope.realmId();
         ChangePage changes = realm.map(id -> queries.changes(id, (current - 1) * Pages.PAGE_SIZE, Pages.PAGE_SIZE))
                 .orElse(new ChangePage(List.of(), 0));
         SnapshotCounts snapshots = realm.map(queries::snapshotCounts).orElse(new SnapshotCounts(0, null, 0));
         model.addAttribute("changes", changes);
         model.addAttribute("snapshots", snapshots);
-        model.addAttribute("pager", new Pages.Pager("/changes", "", current, changes.total(), Pages.PAGE_SIZE));
+        model.addAttribute("pager", new Pages.Pager("/changes", scope.query(), current, changes.total(), Pages.PAGE_SIZE));
         model.addAttribute("title", "Changes");
         return "changes/list";
     }
 
     @GetMapping("/changes/{id}")
-    String change(@PathVariable("id") long id, @RequestParam(name = "view", required = false) String view, Model model,
-            HttpServletResponse response) {
-        Optional<Long> realm = queries.realmId(target.url(), target.realm());
+    String change(@PathVariable("id") long id, @RequestParam(name = "view", required = false) String view,
+            ScopedRealm scope, Model model, HttpServletResponse response) {
+        Optional<Long> realm = scope.realmId();
         Optional<ChangeDetail> detail = realm.flatMap(realmId -> queries.changeDetail(realmId, id));
         if (detail.isEmpty()) {
             return Pages.notFound(response, model, "There is no change " + id + " in this Canarealm.");
@@ -80,9 +77,8 @@ public class ChangesController {
     }
 
     @GetMapping("/changes/{id}/diff.txt")
-    ResponseEntity<String> diffFile(@PathVariable("id") long id) {
-        Optional<ChangeDetail> detail = queries.realmId(target.url(), target.realm())
-                .flatMap(realm -> queries.changeDetail(realm, id));
+    ResponseEntity<String> diffFile(@PathVariable("id") long id, ScopedRealm scope) {
+        Optional<ChangeDetail> detail = scope.realmId().flatMap(realm -> queries.changeDetail(realm, id));
         if (detail.isEmpty()) {
             return ResponseEntity.notFound().build();
         }

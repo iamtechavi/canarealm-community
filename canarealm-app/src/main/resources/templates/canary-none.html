@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('canary')}"></th:block>
+<main id="main" class="main" tabindex="-1">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <p class="eyebrow" th:text="${'Realm ' + realmName}">Realm partners</p>
+      <h1>Token canary <span class="badge badge-outline">Not set up</span></h1>
+      <p class="page-sub">A test login that checks that tokens still carry roles, audiences and claims.</p>
+    </div>
+  </div>
+  <section class="card pro-placeholder" aria-label="No token canary for this realm">
+    <div class="pro-icon" aria-hidden="true"><i class="pi pi-wave-pulse"></i></div>
+    <div class="pro-text">
+      <p th:text="${'Realm ' + realmName + ' has no token canary. Canarealm logs in as a canary client only in the realms that have one.'}">Realm partners has no token canary.</p>
+      <p th:text="${'To add one, create the client canarealm-canary in realm ' + realmName + ' as described in docs/canary.md, then set CANAREALM_CANARY_REALMS_0_REALM=' + realmName + ' and CANAREALM_CANARY_REALMS_0_CLIENTSECRET (use the next free number for more realms). See docs/realms.md.'}">To add one…</p>
+      <p>Snapshots, changes, risk rules, problems and alerts work for this realm without a canary.</p>
+    </div>
+  </section>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

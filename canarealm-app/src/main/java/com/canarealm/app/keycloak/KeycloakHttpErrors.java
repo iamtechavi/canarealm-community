@@ -12,7 +12,7 @@ import java.nio.channels.UnresolvedAddressException;
 import java.util.ArrayList;
 import java.util.List;
 
-final class KeycloakHttpErrors {
+public final class KeycloakHttpErrors {
 
     private static final List<Class<? extends Throwable>> TELLING_CAUSES = List.of(
             UnknownHostException.class, UnresolvedAddressException.class, HttpTimeoutException.class,
@@ -21,11 +21,11 @@ final class KeycloakHttpErrors {
     private KeycloakHttpErrors() {
     }
 
-    static KeycloakApiException unreachable(URI serverUrl, Exception failure) {
+    public static KeycloakApiException unreachable(URI serverUrl, Exception failure) {
         return new KeycloakApiException("Keycloak is not reachable at " + serverUrl + " (" + reason(failure) + ")");
     }
 
-    static KeycloakApiException redirected(String what, int status, URI serverUrl) {
+    public static KeycloakApiException redirected(String what, int status, URI serverUrl) {
         return new KeycloakApiException(what + " was answered with a redirect (HTTP " + status + "), which Canarealm"
                 + " does not follow. Check that canarealm.keycloak.url is the Keycloak base URL with the right scheme"
                 + " and context path (" + serverUrl + ")");

@@ -11,16 +11,28 @@ import com.canarealm.app.alert.AlertProperties;
 import com.canarealm.app.alert.InvalidAlertConfigurationException;
 import com.canarealm.app.alert.OutboxSender;
 import com.canarealm.app.check.AfterCheck;
+import com.canarealm.app.check.CheckRunner;
 import com.canarealm.app.check.CheckScheduling;
 import com.canarealm.app.check.ExtraRules;
+import com.canarealm.app.check.FirstRealm;
+import com.canarealm.app.check.FirstRealmChecks;
+import com.canarealm.app.check.RealmChecks;
+import com.canarealm.app.check.RealmWatch;
+import com.canarealm.app.check.WatchedRealms;
 import com.canarealm.app.check.RiskRules;
+import com.canarealm.app.keycloak.ReaderTokenProvider;
 import com.canarealm.app.web.ProStatus;
 import com.canarealm.app.web.ProStatusSource;
+import com.canarealm.app.web.realms.RealmOverviewSource;
 import com.canarealm.app.web.security.AdminAccount;
 import com.canarealm.app.web.security.InvalidUiConfigurationException;
 import com.canarealm.app.web.security.SignInMethod;
 import com.canarealm.core.alert.Notifier;
+import com.canarealm.core.analysis.ChangeAnalyzer;
 import com.canarealm.core.config.KeycloakTarget;
+import com.canarealm.core.keycloak.KeycloakAdminApi;
+import com.canarealm.core.snapshot.RealmCollector;
+import com.canarealm.core.snapshot.SnapshotRecorder;
 import com.canarealm.core.snapshot.SnapshotStore;
 import java.io.IOException;
 import java.net.URI;
@@ -237,6 +249,50 @@ class RuntimeConfigurationIT {
             assertThat(context.getBeansOfType(CheckScheduling.class)).hasSize(1);
             assertThat(output).contains("Checks of realm 'customers' run every PT15S, the first one PT1H after startup");
             assertThat(context.containsBean("alertConfiguration.AlertScheduling")).isFalse();
+        }
+    }
+
+    @Test
+    void withoutAProModuleMoreRealmsAreNamedButOnlyTheFirstOneIsWatched(CapturedOutput output) {
+        Map<String, Object> env = completeWith("CANAREALM_KEYCLOAK_REALMS", "partners,hr");
+        env.put("CANAREALM_KEYCLOAK_ALLREALMS", "true");
+        env.put("CANAREALM_SCHEDULER_ENABLED", "true");
+        env.put("CANAREALM_SCHEDULER_INITIALDELAY", "1h");
+
+        try (ConfigurableApplicationContext context = start(env)) {
+            WatchedRealms realms = context.getBean(WatchedRealms.class);
+            assertThat(realms).isInstanceOf(FirstRealm.class);
+            assertThat(realms.watched()).containsExactly("customers");
+            assertThat(realms.multi()).isFalse();
+            assertThat(realms.watch("partners")).isEmpty();
+            assertThat(realms.refusal()).contains("this build has no Pro module, so it watches one realm");
+            assertThat(context.getBean(KeycloakTarget.class).realm()).isEqualTo("customers");
+            assertThat(context.getBean(RealmChecks.class)).isInstanceOf(FirstRealmChecks.class);
+            for (Class<?> part : List.of(KeycloakTarget.class, RealmWatch.class, CheckRunner.class, SnapshotRecorder.class,
+                    RealmCollector.class, ChangeAnalyzer.class, KeycloakAdminApi.class, ReaderTokenProvider.class)) {
+                assertThat(context.getBeansOfType(part)).as(part.getSimpleName()).hasSize(1);
+            }
+            assertThat(context.getBeansOfType(RealmOverviewSource.class)).isEmpty();
+        }
+        assertThat(output).containsOnlyOnce("More realms are configured (canarealm.keycloak.realms: partners, hr) and"
+                + " canarealm.keycloak.all-realms is true, but this build has no Pro module, so it watches one realm;"
+                + " Canarealm watches only realm 'customers'. The history of the other realms is kept")
+                .contains("configured for realm 'customers' at https://sso.example.com (reader client")
+                .contains("; also configured: 'partners', 'hr', not watched: this build has no Pro module, so it watches"
+                        + " one realm)")
+                .doesNotContain("configured for all realms")
+                .contains("Checks of realm 'customers' run every PT5M, the first one PT1H after startup");
+    }
+
+    @Test
+    void theRealmListAloneNamesTheFirstRealm() {
+        Map<String, Object> env = new HashMap<>(COMPLETE);
+        env.remove("CANAREALM_KEYCLOAK_REALM");
+        env.put("CANAREALM_KEYCLOAK_REALMS", "partners,hr");
+
+        try (ConfigurableApplicationContext context = start(env)) {
+            assertThat(context.getBean(KeycloakTarget.class).realm()).isEqualTo("partners");
+            assertThat(context.getBean(WatchedRealms.class).watched()).containsExactly("partners");
         }
     }
 

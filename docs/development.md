@@ -97,13 +97,21 @@ fixtures in `canarealm-app/src/testFixtures/java` (`H2TestDatabase`, `MutableClo
   Security, that controllers live only in `com.canarealm.app.web`, that the health probe uses only
   `java.base`, that the app never writes to Keycloak (no `PUT`, `PATCH`, `DELETE` or other method through
   `RestClient`, the JDK HTTP client or `HttpURLConnection`, no `RestTemplate` or `WebClient`, the only
-  `POST`s being the token request and the alert webhook), and that packages have no cycles. A control test checks that the same kind of rules do
-  report real dependencies. `edition.EditionAutoConfigurationTest` checks the "not in this build" default
-  and that a status from an extension module replaces it.
+  `POST`s being the token request and the alert webhook), that the app builds the checks of one realm
+  only (no target for another realm, the objects of a realm only in the `@Bean` methods of
+  `SnapshotConfiguration` and `KeycloakClientConfiguration`, `check.FirstRealm` and
+  `check.FirstRealmChecks` as the only watched-realms and round classes, with no field or constructor
+  parameter that could hold more realms, no parallel round, no `RealmOverviewSource` in the app), and that
+  packages have no cycles. A control test checks that the same kind of rules do
+  report real dependencies. `edition.EditionAutoConfigurationTest` checks the "not in this build" default,
+  that a status from an extension module replaces it, that the one-realm defaults exist only with the first
+  realm's beans, and that an allowance that says yes still watches one realm.
+- `check.FirstRealmTest` and `check.FirstRealmChecksTest` (app): one realm never asks the allowance, more
+  realms give one warning with the reason, the entries and startup notes; the round checks the first realm,
+  skips an overlapping round with the one-realm line and answers on-demand checks only for that realm.
 - App unit tests for the canary and chat ports: `storage.JdbcCanaryStoreTest` (runs, failures, canary problems and
   their notifications on H2, the latest change with its "Who" line, the likely cause that prefers a change
-  whose DANGER is still open), `keycloak.KeycloakCanaryTokenSourceTest`
-  and `KeycloakKeySetSourceTest` (the login and the key set over a mocked `RestClient`),
+  whose DANGER is still open)
   and `http.JdkOutboundHttpTest` (a local JDK HTTP server: no redirects, timeouts, errors without the URL
   path).
 - App unit tests for the web interface: `web.TemplateSafetyTest` reads every template and refuses
@@ -193,7 +201,9 @@ fixtures in `canarealm-app/src/testFixtures/java` (`H2TestDatabase`, `MutableClo
     effect.
   - `RuntimeConfigurationIT` also checks a build without the Pro module: no bean of another module, only
     the three free rules, no chat channel and no Keycloak sign-in, and one log line for every Pro switch
-    that is set.
+    that is set. With more realms and `all-realms` configured, it watches the first realm only, with
+    exactly one target, admin API, collector, analyzer, recorder, runner and realm watch, and no source of
+    data across realms.
 - Every integration test turns the scheduler off (`canarealm.scheduler.enabled=false`) and uses an
   in-memory H2 database, except where it tests exactly those things. No test writes into `./data`.
 - The Gradle task passes the realm files as the system properties `canarealm.lab-realm-file` (`shop`)

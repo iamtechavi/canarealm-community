@@ -1,7 +1,8 @@
 # License keys
 
 The Pro features of the official Canarealm image (the token canary, Telegram and Slack alerts, Keycloak
-sign-in, the nine Pro risk rules and Undo) need a Canarealm Pro license key. This page explains how to
+sign-in, the nine Pro risk rules, Undo and watching all realms of a Keycloak server) need a Canarealm Pro
+license key. This page explains how to
 enter a key, what Canarealm checks, what happens before and after the end date, and what the optional
 license refresh sends. A build from the community source has no Pro module and ignores all of this.
 
@@ -15,7 +16,7 @@ statement with these facts:
 | License id | `lic_` and 26 letters and digits. It identifies the license, not the installation |
 | Licensed to | The customer or company name |
 | Plan | For example Pro or Business |
-| Features | The Pro features the key unlocks, by their keys (`token-canary`, `chat-alerts`, `sso-and-roles`, `pro-rules`, `guided-undo`). A Business key also names `audit-report`, a feature of a later release |
+| Features | The Pro features the key unlocks, by their keys (`token-canary`, `chat-alerts`, `sso-and-roles`, `pro-rules`, `guided-undo`, `all-realms`). A Business key also names `audit-report`, a feature of a later release |
 | Keycloak instances | How many Keycloak servers or clusters the license is for |
 | Term | Monthly, yearly or a fixed term |
 | Starts, valid until, grace until | The paid term and the end of the grace period |
@@ -24,6 +25,12 @@ statement with these facts:
 The key is signed with Ed25519. Canarealm checks the signature offline, with the public keys that are
 built into it. It never asks a server whether a key is valid. Every key has an end date: a monthly key
 is valid for one month and a yearly key for one year, each followed by 14 days of grace.
+
+A license counts Keycloak instances, not realms. With `all-realms`, one installation watches every realm of
+its Keycloak server (see [realms.md](realms.md)); without it, and in the free edition, it watches one realm.
+Pro and Business keys include `all-realms`. A key without it logs `Canarealm Pro features not in this
+license: watching all realms (all-realms)` at startup; when more realms are configured, Canarealm then
+watches the first realm only and says so. The feature comes with the next renewal of the key.
 
 ## Entering a key
 
@@ -68,7 +75,7 @@ usual, and the log and the settings page say why:
 
 ```
 Canarealm Pro license key is not valid: it was changed after signing (the signature does not match)
-Canarealm Pro features are off (license key not valid): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo)
+Canarealm Pro features are off (license key not valid): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo), watching all realms (all-realms)
 ```
 
 A key signed with a key id that this version does not know says so: "it is signed with key prod-2031a,
@@ -78,7 +85,7 @@ A valid key logs one line at startup:
 
 ```
 License keys trusted by this build: prod-2027a, prod-2027b
-Canarealm Pro license lic_k7q3… for Example GmbH: Pro (monthly), 1 Keycloak instance, valid until 2027-01-24 10:15 UTC (grace until 2027-02-07), signed with key prod-2027a. Pro features on: token-canary, chat-alerts, sso-and-roles, pro-rules, guided-undo
+Canarealm Pro license lic_k7q3… for Example GmbH: Pro (monthly), 1 Keycloak instance, valid until 2027-01-24 10:15 UTC (grace until 2027-02-07), signed with key prod-2027a. Pro features on: token-canary, chat-alerts, sso-and-roles, pro-rules, guided-undo, all-realms
 ```
 
 ## Where you see the license

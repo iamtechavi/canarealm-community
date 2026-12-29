@@ -59,7 +59,25 @@
         "realm": {
           "type": "string",
           "minLength": 1,
-          "description": "Name of the watched realm"
+          "description": "Name of the watched realm; with several realms, the first realm"
+        },
+        "realms": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "pattern": "^\\S(.*\\S)?$"},
+          "description": "More realms to watch (Canarealm Pro), see docs/realms.md"
+        },
+        "allRealms": {
+          "type": "boolean",
+          "description": "Also watch every realm the reader can list (Canarealm Pro); needs a reader in the master realm"
+        },
+        "excludeRealms": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "description": "Realms that allRealms skips; * matches any characters"
+        },
+        "readerRealm": {
+          "type": "string",
+          "description": "Realm of the reader client, for example master for one reader of several realms; empty means the watched realm"
         },
         "checkInterval": {
           "type": "string",

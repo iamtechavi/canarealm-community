@@ -30,14 +30,33 @@
             <td>
               <span th:if="${row.badge() != null}" class="badge" th:classappend="${'badge-' + row.badge()}" th:text="${row.value()}">On</span>
               <span th:if="${row.badge() == null}" class="value" th:text="${row.value()}">http://localhost:8180</span>
-              <a th:if="${section.id() == 'canary' and row.setting() == 'Expectations'}" th:href="@{/canary}">Token canary page</a>
-              <a th:if="${section.id() == 'undo' and row.setting() == 'Writes to'}" th:href="@{/undo}">Undo history</a>
+              <a th:if="${section.id() == 'canary' and row.setting() == 'Expectations'}" th:href="@{${page.link('/canary')}}">Token canary page</a>
+              <a th:if="${section.id() == 'undo' and row.setting() == 'Writes to'}" th:href="@{${page.link('/undo')}}">Undo history</a>
             </td>
             <td class="property"><code th:if="${!row.property().isEmpty()}" th:text="${row.property()}">canarealm.keycloak.url</code><th:block th:if="${!row.variable().isEmpty()}"><br><code class="col-optional variable" th:text="${row.variable()}">CANAREALM_KEYCLOAK_URL</code></th:block></td>
           </tr>
         </tbody>
       </table>
     </div>
+    <th:block th:if="${section.id() == 'realms' and realms != null}">
+      <div class="card-section"><p class="card-sub" th:text="${realms.intro()}">Canarealm watches 3 realms.</p><p class="message message-info" th:if="${realms.note() != null}" th:text="${realms.note()}">Canarealm Free watches one realm.</p><h3 class="section-title" id="realm-list-h">Realms and reader access</h3></div>
+      <div class="table-scroll" role="region" aria-labelledby="realm-list-h" tabindex="0" th:if="${!realms.lines().isEmpty()}">
+        <table>
+          <caption class="visually-hidden">Realms with their reader access and last check</caption>
+          <thead><tr><th scope="col">Realm</th><th scope="col">Watched</th><th scope="col">Reader access</th><th scope="col">Last check</th></tr></thead>
+          <tbody>
+            <tr th:each="line : ${realms.lines()}" th:id="${line.rowId()}" th:classappend="${line.accessStyle() == 'warning'} ? 'sev-warning'">
+              <th scope="row"><a th:href="@{${line.href()}}" th:text="${line.name()}">shop</a></th>
+              <td th:text="${line.watched()}">Yes, the first realm</td>
+              <td><strong class="badge" th:classappend="${'badge-' + line.accessStyle()}" th:text="${line.access()}">Readable</strong><th:block th:if="${line.accessLine() != null}"><br><span class="meta" th:text="${line.accessLine()}">The reader is missing roles.</span></th:block></td>
+              <td class="nowrap" th:text="${line.lastCheck()}">2026-12-28 10:40:12 UTC, unchanged</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card-section" th:each="line : ${realms.lines()}" th:if="${line.advice() != null}" th:id="${line.rowId() + '-access'}"><p th:text="${line.advice()}">Realm hr: give the reader the roles.</p></div>
+      <div class="card-section" th:if="${!realms.history().isEmpty()}"><p><strong>History of realms Canarealm does not watch now:</strong></p><ul><li th:each="item : ${realms.history()}"><a th:href="@{${item.href()}}" th:text="${item.name()}">partners</a>: <span th:text="${item.text()}">3 open problems, not checked now</span></li></ul></div>
+    </th:block>
   </section>
 </main>
 <footer th:replace="~{fragments/page :: pagefooter}"></footer>

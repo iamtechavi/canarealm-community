@@ -7,6 +7,7 @@ import com.canarealm.core.keycloak.AdminRequest;
 import com.canarealm.core.keycloak.KeycloakAccessDeniedException;
 import com.canarealm.core.keycloak.KeycloakAdminApi;
 import com.canarealm.core.keycloak.KeycloakApiException;
+import com.canarealm.core.keycloak.RealmNotFoundException;
 import java.net.URI;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -40,8 +41,9 @@ public class RestKeycloakAdminApi implements KeycloakAdminApi {
                 return send(request);
             } catch (HttpClientErrorException.Unauthorized second) {
                 throw new KeycloakApiException(request + " was rejected with HTTP 401 even with a new token. Check that"
-                        + " the reader client has the client scope kc-admin-api and that canarealm.keycloak.url is the"
-                        + " URL Keycloak uses as its hostname (" + target.url() + ")");
+                        + " the reader client" + (target.readerInRealm() ? "" : " of realm " + target.readerRealm())
+                        + " has the client scope kc-admin-api and that canarealm.keycloak.url is the URL Keycloak uses as"
+                        + " its hostname (" + target.url() + ")");
             }
         }
     }
@@ -67,7 +69,7 @@ public class RestKeycloakAdminApi implements KeycloakAdminApi {
             throw new KeycloakAccessDeniedException(request);
         } catch (HttpClientErrorException.NotFound e) {
             if (request.path().isEmpty()) {
-                throw new KeycloakApiException("realm '" + target.realm() + "' was not found at " + target.url()
+                throw new RealmNotFoundException("realm '" + target.realm() + "' was not found at " + target.url()
                         + " (HTTP 404)");
             }
             throw new KeycloakApiException(request + " failed with HTTP 404");

@@ -10,6 +10,9 @@ public final class UiRows {
     private UiRows() {
     }
 
+    public record RealmRow(long id, String serverUrl, String name) {
+    }
+
     public record CheckRun(long id, Instant startedAt, Instant finishedAt, String outcome, Long snapshotId, String hash,
             String errorMessage) {
 

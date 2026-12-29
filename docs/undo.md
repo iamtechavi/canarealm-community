@@ -142,6 +142,12 @@ The roles are those of the master client `<realm>-realm` (for realm `shop`: `sho
 | `manage-realm` | realm settings, realm default and optional scopes, composite roles, flow steps, required actions, deleting created realm roles; also needed for realm-role scope mappings and protocol mappers |
 | `manage-identity-providers` | identity providers and their mappers |
 
+With several watched realms (Pro, see [realms.md](realms.md#undo-in-several-realms)), a writer in the master
+realm can undo changes in every realm whose `<realm>-realm` roles it holds; give it the three roles of each
+realm you want to undo in. A writer inside one realm can only undo changes of that realm, and the preview
+refuses changes of the other realms. Undo always writes to the realm of the stored change, and the plan you
+confirm is bound to that realm.
+
 Never give the writer the master role `admin` or `create-realm`, or `realm-admin`, `manage-users`,
 `impersonation`, `manage-authorization` or `manage-events`. With *Full scope allowed* off, the same roles
 must also be in the client's dedicated scope. On Keycloak 26.8.2 and later the client needs the client

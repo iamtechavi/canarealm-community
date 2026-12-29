@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/page :: pagehead(${title})}"></head>
+<body th:attr="hx-headers=${page.csrfHeaders()}">
+<th:block th:replace="~{fragments/page :: chrome('realms')}"></th:block>
+<main id="main" class="main" tabindex="-1" th:with="o=${overview}">
+  <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Overview</p>
+      <h1>All realms</h1>
+      <p class="page-sub"><span th:text="${'The ' + o.realms().size() + ' realms Canarealm watches at '}">The 3 realms Canarealm watches at </span><span class="mono" th:text="${o.serverUrl()}">http://localhost:8180</span>.</p>
+    </div>
+  </div>
+  <div class="banner banner-status" th:classappend="${'banner-' + o.style()}">
+    <p class="banner-title" th:text="${o.title()}">All clear in 3 realms: no open problems.</p>
+    <p th:each="line : ${o.lines()}" th:text="${line}">Canarealm cannot read realm hr.</p>
+  </div>
+  <div class="card filters">
+    <p class="filter-label" aria-hidden="true">Order</p>
+    <nav aria-label="Order of the realms" class="tabs">
+      <ul>
+        <li><a th:href="@{${page.link('/realms')}}" th:attr="aria-current=${o.sort() == 'urgent'} ? 'page' : null">Most urgent first</a></li>
+        <li><a th:href="@{${page.link('/realms?sort=name')}}" th:attr="aria-current=${o.sort() == 'name'} ? 'page' : null">By name</a></li>
+      </ul>
+    </nav>
+  </div>
+  <section class="card table-card" aria-labelledby="realms-h">
+    <div class="card-head">
+      <div>
+        <h2 id="realms-h" class="card-title">Realms</h2>
+        <p class="card-sub" th:text="${o.sort() == 'name'} ? 'By name.' : 'Most urgent first: DANGER, then realms Canarealm cannot check, then WARNING.'">Most urgent first.</p>
+      </div>
+    </div>
+    <div class="table-scroll" role="region" aria-label="Watched realms" tabindex="0">
+      <table class="realms-table">
+        <caption class="visually-hidden" th:text="${o.sort() == 'name'} ? 'Watched realms by name' : 'Watched realms, most urgent first'">Watched realms</caption>
+        <thead><tr><th scope="col">Realm</th><th scope="col">Status</th><th scope="col">Open problems</th><th scope="col">Last check</th><th scope="col" class="col-optional">Last change</th><th scope="col">Token canary</th></tr></thead>
+        <tbody>
+          <tr th:each="line : ${o.realms()}" th:id="${line.rowId()}" th:classappend="${line.style() == 'danger'} ? 'sev-danger' : (${line.style() == 'warning'} ? 'sev-warning')">
+            <th scope="row"><a th:href="@{${line.href()}}" th:text="${line.name()}">shop</a><th:block th:if="${line.first()}"><br><span class="meta">first realm</span></th:block></th>
+            <td><strong class="badge" th:classappend="${'badge-' + line.style()}" th:text="${line.badge()}">All clear</strong><th:block th:if="${line.accessLine() != null}"><br><a class="meta" th:href="@{${line.href() + '#overview'}}" th:text="${line.accessLine()}">Reader is missing roles</a></th:block></td>
+            <td><a th:if="${line.counts().total() > 0}" th:href="@{${line.problemsHref()}}" th:text="${line.problemsText()}">2 DANGER · 1 WARNING</a><span th:if="${line.counts().total() == 0}">None</span></td>
+            <td class="nowrap"><time th:if="${line.lastCheck() != null}" th:datetime="${fmt.iso(line.lastCheck().startedAt())}" th:text="${fmt.time(line.lastCheck().startedAt())}">2026-12-28 10:40:12 UTC</time><br th:if="${line.lastCheck() != null}"><span class="meta" th:text="${line.checkLine()}">No change · 2 minutes ago</span></td>
+            <td class="col-optional nowrap"><th:block th:if="${line.lastChange() != null}"><a th:href="@{/changes/{id}(id=${line.lastChange().id()})}" th:text="'Change ' + ${line.lastChange().id()}">Change 41</a><br><span class="meta" th:text="${fmt.ago(line.lastChange().detectedAt())}">2 minutes ago</span></th:block><span th:if="${line.lastChange() == null}">None yet</span></td>
+            <td><span class="badge" th:classappend="${'badge-' + line.canaryStyle()}" th:text="${line.canary()}">Passed</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="card-note" th:if="${o.notWatched() != null}" th:text="${'Not watched now: ' + o.notWatched() + '.'}">Not watched: master (excluded).</p>
+  </section>
+  <p class="updated">Updated <time th:datetime="${fmt.iso(o.updatedAt())}" th:text="${fmt.clock(o.updatedAt())}">06:33:10 UTC</time>. Reload the page for the latest state.</p>
+</main>
+<footer th:replace="~{fragments/page :: pagefooter}"></footer>
+</body>
+</html>

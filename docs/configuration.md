@@ -26,14 +26,20 @@ From highest to lowest priority:
 | Property | Environment variable | Default | Meaning |
 |---|---|---|---|
 | `canarealm.keycloak.url` | `CANAREALM_KEYCLOAK_URL` | required | Base URL of the Keycloak server, for example `https://sso.example.com` or `https://sso.example.com/auth` |
-| `canarealm.keycloak.realm` | `CANAREALM_KEYCLOAK_REALM` | required | Name of the watched realm |
+| `canarealm.keycloak.realm` | `CANAREALM_KEYCLOAK_REALM` | required | Name of the watched realm. With several realms, the first realm (see [realms.md](realms.md)) |
+| `canarealm.keycloak.realms` | `CANAREALM_KEYCLOAK_REALMS` | empty | More realms to watch, comma-separated. Pro, see [realms.md](realms.md) |
+| `canarealm.keycloak.all-realms` | `CANAREALM_KEYCLOAK_ALLREALMS` | `false` | Also watch every realm the reader can list. Pro |
+| `canarealm.keycloak.exclude-realms` | `CANAREALM_KEYCLOAK_EXCLUDEREALMS` | `master` | Realms that `all-realms` skips; `*` matches any characters |
+| `canarealm.keycloak.max-realms` | `CANAREALM_KEYCLOAK_MAXREALMS` | `50` | The most realms watched at once, 1 to 500 |
 | `canarealm.keycloak.reader.client-id` | `CANAREALM_KEYCLOAK_READER_CLIENTID` | `canarealm-reader` | Service-account client that reads the realm through the admin REST API |
 | `canarealm.keycloak.reader.client-secret` | `CANAREALM_KEYCLOAK_READER_CLIENTSECRET` | required | Its client secret |
+| `canarealm.keycloak.reader.realm` | `CANAREALM_KEYCLOAK_READER_REALM` | empty (the watched realm) | Realm of the reader client. `master` for one reader of several realms, see [realms.md](realms.md#the-reader-account) |
 | `canarealm.keycloak.canary.client-id` | `CANAREALM_KEYCLOAK_CANARY_CLIENTID` | `canarealm-canary` | Client used for the token canary (Pro). Empty or blank means `canarealm-canary` |
 | `canarealm.keycloak.canary.client-secret` | `CANAREALM_KEYCLOAK_CANARY_CLIENTSECRET` | empty | Its client secret. Needed only while the Pro token canary is on, see below |
 | `canarealm.keycloak.check-interval` | `CANAREALM_KEYCLOAK_CHECKINTERVAL` | `PT5M` | Time between the starts of two checks (a fixed rate), ISO-8601 (`PT5M`) or short form (`5m`, `30s`). At least 10 seconds |
 | `canarealm.scheduler.enabled` | `CANAREALM_SCHEDULER_ENABLED` | `true` | `false` turns the periodic checks off (used by tests) |
 | `canarealm.scheduler.initial-delay` | `CANAREALM_SCHEDULER_INITIALDELAY` | `PT10S` | Time from startup to the first check. Not negative |
+| `canarealm.scheduler.parallel-checks` | `CANAREALM_SCHEDULER_PARALLELCHECKS` | `1` | With several realms, how many are checked at the same time, 1 to 4 |
 | `canarealm.data-dir` | `CANAREALM_DATA_DIR` or `CANAREALM_DATADIR` | `./data` | Folder of the default H2 database file `canarealm.mv.db`. An absolute path, or a path relative to the working directory such as `data` or `./data`; Canarealm turns it into an absolute path at startup |
 | `spring.datasource.url` | `SPRING_DATASOURCE_URL` | H2 file in `canarealm.data-dir` | Set it to use PostgreSQL, for example `jdbc:postgresql://db:5432/canarealm` |
 | `spring.datasource.username` | `SPRING_DATASOURCE_USERNAME` | `sa` | Database user |
@@ -64,7 +70,8 @@ id as the default `canarealm-canary`.
 
 `keycloak.yml` sets `url`, `realm` and both secrets to empty strings on purpose. An unconfigured
 installation stops at startup instead of talking to some Keycloak by accident: `url`, `realm` and the
-reader secret are required.
+reader secret are required. `realm` may stay empty only when `canarealm.keycloak.realms` names the realms;
+then the first of them is the first realm.
 
 How to create the reader client in Keycloak is described in
 [docs/reader-permissions.md](reader-permissions.md), the canary client in
@@ -125,7 +132,9 @@ The settings of the web interface are checked at startup too (`Invalid web inter
 ## Periodic checks
 
 The first check runs `canarealm.scheduler.initial-delay` after startup, then one starts every
-`canarealm.keycloak.check-interval` (a fixed rate). Checks never overlap: when a check is still running at
+`canarealm.keycloak.check-interval` (a fixed rate). With several realms (Pro), each start is a round that
+checks every watched realm, one after another unless `canarealm.scheduler.parallel-checks` allows more; a
+realm that fails never stops the others (see [realms.md](realms.md#what-happens-per-realm)). Checks never overlap: when a check is still running at
 the next start time, that start is skipped and logged (`Check of realm 'shop' skipped: the previous check is
 still running`). A failed check
 (Keycloak down, wrong secret, missing role) is logged and recorded, and the application keeps running and
@@ -285,17 +294,18 @@ when the feature is licensed and on.
 
 The token canary, Telegram and Slack alerts, Keycloak sign-in to the web interface
 ([web-ui.md](web-ui.md#keycloak-sign-in-pro)), the nine Pro risk rules
-([changes-and-rules.md](changes-and-rules.md#the-pro-rules)) and Undo ([undo.md](undo.md)) are Canarealm
-Pro features. They need a
+([changes-and-rules.md](changes-and-rules.md#the-pro-rules)), Undo ([undo.md](undo.md)) and watching more
+than one realm ([realms.md](realms.md)) are Canarealm Pro features. They need a
 Canarealm Pro license. Without one they stay off, whatever their settings say, and the startup log lists
 them:
 
 ```
 Risk rules on: scope-mapping, default-scope-removed, protocol-mapper
-Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo)
+Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo), watching all realms (all-realms)
 canarealm.alerts.telegram.enabled is true, but Telegram and Slack alerts need a Canarealm Pro license; they stay off
 canarealm.rules.lifetimes is set, but the Pro risk rules (pro-rules) need a Canarealm Pro license; they stay off
 canarealm.undo.writer.client-id is set, but guided undo (guided-undo) needs a Canarealm Pro license; undo stays off and Canarealm never uses the writer account
+More realms are configured (canarealm.keycloak.realms: partners), but watching more than one realm needs a Canarealm Pro license; Canarealm watches only realm 'shop'. The history of the other realms is kept
 ```
 
 The rest of Canarealm (snapshots, change items, the free rules, problems, e-mail alerts and the web
@@ -571,7 +581,10 @@ Spring Boot 4 enables the liveness and readiness probes by default, which is why
 the two groups. The overall `/actuator/health` also includes the database check, so it answers DOWN
 (503) while the database cannot be reached. The mail server is not part of health (see [Alerts](#alerts)).
 Keycloak is not part of health: a Keycloak outage shows up
-as failed checks, not as a DOWN application. Health details are never shown (`show-details: never`).
+as failed checks, not as a DOWN application. A `realms` component lists the watched realms with their
+access state and last check, and is always UP; a realm Canarealm cannot read never makes it DOWN. Health
+details are never shown (`show-details: never`), so callers see only the status; if you turn details on,
+use `when-authorized`, because the health endpoints are open.
 Check the `status` field, for example `jq -e '.status == "UP"'`, rather than comparing the whole body. All other actuator endpoints,
 such as `env`, `configprops`, `beans` and `heapdump`, send an anonymous caller to the sign-in page and
 answer 404 after a sign-in.

@@ -61,7 +61,13 @@ public final class UiFixtures {
     }
 
     public static Ids incident(JdbcClient jdbc, String serverUrl, String realmName) {
-        clear(jdbc);
+        return incident(jdbc, serverUrl, realmName, true);
+    }
+
+    public static Ids incident(JdbcClient jdbc, String serverUrl, String realmName, boolean clearFirst) {
+        if (clearFirst) {
+            clear(jdbc);
+        }
         long realm = id(jdbc.sql("INSERT INTO realm (server_url, name, created_at) VALUES (:url, :name, :at)")
                 .param("url", serverUrl).param("name", realmName).param("at", at(T0)));
         CanonicalSnapshot pristine = CanonicalSnapshot.of(CanonicalJson.parse(PRISTINE));
@@ -113,7 +119,7 @@ public final class UiFixtures {
                             subject, body, created_at, sent_at)
                         VALUES (:problem, 'opened', 'mail', 'sent', 1, :at, :at, :subject, :body, :at, :at)""")
                 .param("problem", danger).param("at", at(T0.plusSeconds(170)))
-                .param("subject", "DANGER realm shop: " + DANGER_TITLE)
+                .param("subject", "DANGER realm " + realmName + ": " + DANGER_TITLE)
                 .param("body", "DANGER: " + DANGER_TITLE + "\n\nWhy it matters\n" + WHY + "\n"));
         return new Ids(realm, change, danger, warning, canary, run, notification);
     }

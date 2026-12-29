@@ -12,7 +12,8 @@ class InvalidKeycloakConfigurationFailureAnalyzer extends AbstractFailureAnalyze
         return new FailureAnalysis(
                 "Invalid Keycloak configuration (canarealm.keycloak): " + cause.getMessage(),
                 "Correct the canarealm.keycloak setting named above, for example the environment variable "
-                        + "CANAREALM_KEYCLOAK_URL or CANAREALM_KEYCLOAK_CHECKINTERVAL. See docs/configuration.md.",
+                        + "CANAREALM_KEYCLOAK_URL, CANAREALM_KEYCLOAK_REALM, CANAREALM_KEYCLOAK_REALMS or "
+                        + "CANAREALM_KEYCLOAK_CHECKINTERVAL. See docs/configuration.md.",
                 cause);
     }
 }

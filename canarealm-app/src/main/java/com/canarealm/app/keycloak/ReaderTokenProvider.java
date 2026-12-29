@@ -20,6 +20,8 @@ public class ReaderTokenProvider {
 
     private final ClientCredentialsLogin login;
     private final URI serverUrl;
+    private final String readerRealm;
+    private final boolean readerInRealm;
     private final ClientCredentials reader;
     private final Clock clock;
     private final KeycloakClock keycloakClock;
@@ -32,11 +34,17 @@ public class ReaderTokenProvider {
     }
 
     public ReaderTokenProvider(RestClient http, KeycloakTarget target, Clock clock, KeycloakClock keycloakClock) {
-        this.login = new ClientCredentialsLogin(http, target);
+        this.login = new ClientCredentialsLogin(http, URI.create(target.readerRealmUri() + "/protocol/openid-connect/token"));
         this.serverUrl = target.url();
+        this.readerRealm = target.readerRealm();
+        this.readerInRealm = target.readerInRealm();
         this.reader = target.reader();
         this.clock = clock;
         this.keycloakClock = keycloakClock;
+    }
+
+    public String readerRealm() {
+        return readerRealm;
     }
 
     public String token() {
@@ -84,8 +92,11 @@ public class ReaderTokenProvider {
                     + "' could not be read (" + e.error() + ")");
             case NO_TOKEN -> new KeycloakApiException("the token response of reader client '" + reader.clientId()
                     + "' has no access_token");
-            case NOT_FOUND -> new KeycloakApiException("the token endpoint answered HTTP 404: is the realm name correct"
-                    + " and is " + serverUrl + " the Keycloak base URL?");
+            case NOT_FOUND -> new KeycloakApiException(readerInRealm
+                    ? "the token endpoint answered HTTP 404: is the realm name correct and is " + serverUrl
+                            + " the Keycloak base URL?"
+                    : "the token endpoint of realm " + readerRealm + " answered HTTP 404: is canarealm.keycloak.reader.realm"
+                            + " the realm of the reader client, and is " + serverUrl + " the Keycloak base URL?");
             case REJECTED -> e.status() == 401 || e.status() == 400
                     ? new KeycloakApiException("the token endpoint rejected reader client '" + reader.clientId() + "' ("
                             + e.detail() + "). Check canarealm.keycloak.reader.client-id and"

@@ -1,0 +1,107 @@
+{
+  "realm": "partners",
+  "displayName": "Partners (Canarealm lab - LAB ONLY)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": false,
+  "eventsEnabled": true,
+  "eventsExpiration": 604800,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "partner",
+        "description": "Partner company user."
+      },
+      {
+        "name": "partner-admin",
+        "description": "Partner company administrator (application role, not a Keycloak admin)."
+      },
+      {
+        "name": "canarealm-canary-role",
+        "description": "Held only by the canarealm-canary service account of this realm; Canarealm expects it in realm_access.roles."
+      }
+    ],
+    "client": {
+      "partner-api": [
+        {
+          "name": "invoices:read",
+          "description": "Read invoices.",
+          "clientRole": true
+        },
+        {
+          "name": "invoices:write",
+          "description": "Create and change invoices.",
+          "clientRole": true
+        }
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "partner-app",
+      "name": "Partner web app",
+      "description": "Public browser client of the partner app (authorization code flow with PKCE).",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:3100/*"],
+      "webOrigins": ["http://localhost:3100"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "partner-api",
+      "name": "Partner API (resource server)",
+      "description": "Confidential resource-server style client. It owns the invoices:* client roles.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "partner-api-lab-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "canarealm-canary",
+      "name": "Canarealm token canary",
+      "description": "Canarealm's test login in this realm (client_credentials). Its token must normally contain realm_access with canarealm-canary-role and the partner-api audience.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "canarealm-partners-canary-lab-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-canarealm-canary",
+      "enabled": true,
+      "serviceAccountClientId": "canarealm-canary",
+      "realmRoles": ["canarealm-canary-role"],
+      "clientRoles": {
+        "partner-api": ["invoices:read"]
+      }
+    }
+  ]
+}

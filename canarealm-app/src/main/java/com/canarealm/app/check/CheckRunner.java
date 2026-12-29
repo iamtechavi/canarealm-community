@@ -35,6 +35,10 @@ public class CheckRunner implements Runnable {
         this.afterChecks = afterChecks;
     }
 
+    public String realm() {
+        return target.realm();
+    }
+
     @Override
     public void run() {
         Optional<CheckResult> result = check(recorder::check);
@@ -74,7 +78,7 @@ public class CheckRunner implements Runnable {
     private void afterCheck(CheckResult result) {
         for (AfterCheck hook : afterChecks.get()) {
             try {
-                hook.checked(result);
+                hook.checked(target.realm(), result);
             } catch (RuntimeException e) {
                 log.error("A step after check {} of realm '{}' failed unexpectedly ({})", result.checkRunId(),
                         target.realm(), e.getClass().getName());

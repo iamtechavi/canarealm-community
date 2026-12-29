@@ -5,21 +5,26 @@
 <th:block th:replace="~{fragments/page :: chrome('dashboard')}"></th:block>
 <main id="main" class="main" tabindex="-1">
   <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
+  <div class="banner" th:if="${view.realmNote() != null}" th:classappend="${'banner-' + view.realmNote().style()}">
+    <p class="banner-title" th:text="${view.realmNote().title()}">Canarealm watches one realm: shop.</p>
+    <p><th:block th:each="line : ${view.realmNote().lines()}" th:text="${line + ' '}">2 more realms are configured.</th:block><a th:href="@{${page.link('/settings#realms')}}">Realms in Settings</a></p>
+  </div>
   <div class="page-head">
     <div>
-      <p class="eyebrow">Overview</p>
+      <p class="eyebrow" th:text="${page.multi()} ? ${'Realm ' + page.realm()} : 'Overview'">Overview</p>
       <h1>Dashboard</h1>
       <p class="page-sub">What Canarealm sees in realm <strong th:text="${page.realm()}">shop</strong> right now.</p>
     </div>
   </div>
   <section id="overview" th:fragment="overview" aria-label="Status and summary"
-           th:hx-get="${view.auto()} ? @{/dashboard/cards(v=${view.state()},b=${view.bannerKey()})} : null"
+           th:hx-get="${view.auto()} ? @{${page.link('/dashboard/cards')}(v=${view.state()},b=${view.bannerKey()})} : null"
            th:hx-trigger="${view.auto()} ? 'every 30s' : null"
            th:hx-swap="${view.auto()} ? 'outerHTML' : null">
     <div class="banner banner-status" th:classappend="${'banner-' + view.banner().style()}">
       <p class="banner-title" th:text="${view.banner().title()}">All clear: no open problems.</p>
       <p th:each="line : ${view.banner().lines()}" th:text="${line}">Last check 40 seconds ago found no change.</p>
     </div>
+    <p class="message" id="other-realms" th:if="${!view.otherRealms().isEmpty()}" th:classappend="${view.otherRealmsDanger()} ? 'message-error' : 'message-warning'">Other realms need a look: <th:block th:each="other, it : ${view.otherRealms()}"><th:block th:text="${other.text()}">2 DANGER problems in realm </th:block><a th:href="@{${other.href()}}" th:text="${other.realm()}">shop</a><th:block th:text="${other.after() + (it.last ? '. ' : '; ')}">. </th:block></th:block><a th:href="@{${page.link('/realms')}}">All realms</a></p>
     <div class="kpis">
       <article class="kpi" th:classappend="${'kpi-' + view.check().style()}" aria-labelledby="kpi-check-h">
         <div class="kpi-top">
@@ -29,7 +34,7 @@
         <p class="kpi-value kpi-word"><strong class="badge" th:classappend="${'badge-' + view.check().style()}" th:text="${view.check().badge()}">No change</strong></p>
         <p class="kpi-hint" th:if="${view.lastCheck() != null}"><time class="nowrap" th:datetime="${fmt.iso(view.lastCheck().startedAt())}" th:text="${fmt.time(view.lastCheck().startedAt())}"></time> <span class="nowrap" th:text="'(' + ${fmt.ago(view.lastCheck().startedAt())} + ')'"></span></p>
         <p class="kpi-hint" th:each="line : ${view.check().lines()}" th:text="${line}">Snapshot 1</p>
-        <p class="kpi-more"><a id="card-check-link" th:href="@{/changes}">Changes</a></p>
+        <p class="kpi-more"><a id="card-check-link" th:href="@{${page.link('/changes')}}">Changes</a></p>
       </article>
       <article class="kpi" th:classappend="${view.counts().danger() > 0} ? 'kpi-danger' : (${view.counts().warning() > 0} ? 'kpi-warning' : 'kpi-ok')" aria-labelledby="kpi-problems-h">
         <div class="kpi-top">
@@ -39,7 +44,7 @@
         <p class="kpi-value" th:text="${view.counts().total()}">0</p>
         <p class="kpi-hint kpi-split" th:if="${view.counts().total() > 0}"><strong class="badge badge-danger">DANGER</strong> <span th:text="${view.counts().danger()}">0</span> · <strong class="badge badge-warning">WARNING</strong> <span th:text="${view.counts().warning()}">0</span></p>
         <p class="kpi-hint" th:if="${view.counts().total() == 0}">None</p>
-        <p class="kpi-more"><a id="card-problems-link" th:href="@{/problems}">Problems</a></p>
+        <p class="kpi-more"><a id="card-problems-link" th:href="@{${page.link('/problems')}}">Problems</a></p>
       </article>
       <article class="kpi" th:classappend="${view.today().count() > 0} ? 'kpi-info' : 'kpi-neutral'" aria-labelledby="kpi-today-h">
         <div class="kpi-top">
@@ -48,7 +53,7 @@
         </div>
         <p class="kpi-value" th:text="${view.today().count()}">0</p>
         <p class="kpi-hint">Since 00:00 UTC<th:block th:if="${view.today().latest() != null}"> · latest at <time th:datetime="${fmt.iso(view.today().latest())}" th:text="${fmt.clock(view.today().latest())}"></time></th:block></p>
-        <p class="kpi-more"><a id="card-changes-link" th:href="@{/changes}">Changes</a></p>
+        <p class="kpi-more"><a id="card-changes-link" th:href="@{${page.link('/changes')}}">Changes</a></p>
       </article>
       <article class="kpi" th:classappend="${'kpi-' + view.canary().style()}" aria-labelledby="kpi-canary-h">
         <div class="kpi-top">
@@ -57,7 +62,7 @@
         </div>
         <p class="kpi-value kpi-word"><strong class="badge" th:classappend="${'badge-' + view.canary().style()}" th:text="${view.canary().badge()}">Passed</strong></p>
         <p class="kpi-hint" th:each="line : ${view.canary().lines()}" th:text="${line}">2 minutes ago, scheduled</p>
-        <p class="kpi-more"><a id="card-canary-link" th:href="@{/canary}">Token canary</a></p>
+        <p class="kpi-more"><a id="card-canary-link" th:href="@{${page.link('/canary')}}">Token canary</a></p>
       </article>
       <article class="kpi" th:classappend="${'kpi-' + view.channels().style()}" aria-labelledby="kpi-channels-h">
         <div class="kpi-top">
@@ -69,7 +74,7 @@
           <li th:each="channel : ${view.channelList()}"><span th:text="${channel.name()} + ':'">E-mail:</span> <span class="badge" th:classappend="${'badge-' + channel.style()}" th:text="${channel.state()}">On</span></li>
         </ul>
         <p class="kpi-hint" th:each="line : ${view.channels().lines()}" th:text="${line}">Last 24 hours: 0 sent</p>
-        <p class="kpi-more"><a id="card-channels-link" th:href="@{/settings#alerts}">Settings</a></p>
+        <p class="kpi-more"><a id="card-channels-link" th:href="@{${page.link('/settings#alerts')}}">Settings</a></p>
       </article>
     </div>
     <p th:replace="~{dashboard-update :: updated(false)}"></p>
@@ -92,14 +97,14 @@
           <span class="row-main">
             <a class="row-title" th:href="@{/problems/{id}(id=${problem.id()})}" th:text="${fmt.cut(problem.title())}">Role SALES_MANAGER was added to client scope 'roles'</a>
             <span class="meta">opened <span th:text="${fmt.ago(problem.openedAt())}">1 minute ago</span> by
-              <a th:if="${problem.openedChangeId() != null}" th:href="@{/changes/{id}(id=${problem.openedChangeId()})}" th:text="'change ' + ${problem.openedChangeId()}">change 1</a><a th:if="${problem.openedChangeId() == null}" th:href="@{'/canary#run-' + ${problem.openedCanaryRunId()}}" th:text="'canary run ' + ${problem.openedCanaryRunId()}">canary run 3</a></span>
+              <a th:if="${problem.openedChangeId() != null}" th:href="@{/changes/{id}(id=${problem.openedChangeId()})}" th:text="'change ' + ${problem.openedChangeId()}">change 1</a><a th:if="${problem.openedChangeId() == null}" th:href="@{${page.link('/canary#run-' + problem.openedCanaryRunId())}}" th:text="'canary run ' + ${problem.openedCanaryRunId()}">canary run 3</a></span>
           </span>
           <strong th:replace="~{fragments/page :: severity(${problem.severity()})}"></strong>
         </li>
       </ul>
       <p class="card-foot">
-        <a class="more-link" th:if="${view.moreOpen() > 0}" th:href="@{/problems}" th:text="'and ' + ${view.moreOpen()} + ' more open ' + (${view.moreOpen() == 1} ? 'problem' : 'problems')">and 4 more open problems</a>
-        <a class="more-link" th:unless="${view.moreOpen() > 0}" th:href="@{/problems}">All problems</a>
+        <a class="more-link" th:if="${view.moreOpen() > 0}" th:href="@{${page.link('/problems')}}" th:text="'and ' + ${view.moreOpen()} + ' more open ' + (${view.moreOpen() == 1} ? 'problem' : 'problems')">and 4 more open problems</a>
+        <a class="more-link" th:unless="${view.moreOpen() > 0}" th:href="@{${page.link('/problems')}}">All problems</a>
       </p>
     </section>
     <section class="card" aria-labelledby="latest-h">
@@ -124,7 +129,7 @@
           </span>
         </li>
       </ul>
-      <p class="card-foot"><a class="more-link" th:href="@{/changes}">All changes</a></p>
+      <p class="card-foot"><a class="more-link" th:href="@{${page.link('/changes')}}">All changes</a></p>
     </section>
   </div>
   <details class="card details-card">

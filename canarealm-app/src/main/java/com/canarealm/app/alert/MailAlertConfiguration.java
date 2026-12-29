@@ -32,7 +32,7 @@ public class MailAlertConfiguration {
     @Bean
     OutboxSender mailOutboxSender(NotificationOutbox outbox, MailNotifier notifier, AlertProperties properties,
             KeycloakTarget target, Environment environment, Clock clock) {
-        List<String> secrets = new ArrayList<>(List.of(target.reader().clientSecret(), target.canary().clientSecret()));
+        List<String> secrets = new ArrayList<>(target.knownSecrets());
         String mailPassword = environment.getProperty("spring.mail.password", "");
         if (!mailPassword.isBlank()) {
             secrets.add(mailPassword);

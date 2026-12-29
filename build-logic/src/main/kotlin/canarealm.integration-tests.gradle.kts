@@ -27,6 +27,7 @@ tasks.withType<Test>().configureEach {
 
 val labRealmFile = layout.settingsDirectory.file("docker/keycloak/realm/shop-realm.json")
 val staffRealmFile = layout.settingsDirectory.file("docker/keycloak/realm/staff-realm.json")
+val partnersRealmFile = layout.settingsDirectory.file("docker/keycloak/realm/partners-realm.json")
 val labConfigDir = layout.settingsDirectory.dir("docker/keycloak/canarealm")
 val keycloakImage: String = providers.gradleProperty("keycloakImage").orNull?.trim()?.ifEmpty { null }
     ?: throw GradleException("Set keycloakImage (for example quay.io/keycloak/keycloak:26.8.3) in the root gradle.properties")
@@ -53,14 +54,18 @@ testing {
                     usesService(containerTests)
                     val realmFile: String = labRealmFile.asFile.absolutePath
                     val staffFile: String = staffRealmFile.asFile.absolutePath
+                    val partnersFile: String = partnersRealmFile.asFile.absolutePath
                     val labConfigPath: String = labConfigDir.asFile.absolutePath
                     val image = keycloakImage
                     inputs.file(labRealmFile).withPropertyName("labRealmFile").withPathSensitivity(PathSensitivity.NONE)
                     inputs.file(staffRealmFile).withPropertyName("staffRealmFile").withPathSensitivity(PathSensitivity.NONE)
+                    inputs.file(partnersRealmFile).withPropertyName("partnersRealmFile")
+                        .withPathSensitivity(PathSensitivity.NONE)
                     inputs.dir(labConfigDir).withPropertyName("labConfigDir").withPathSensitivity(PathSensitivity.RELATIVE)
                     inputs.property("keycloakImage", image)
                     jvmArgumentProviders.add(CommandLineArgumentProvider {
                         listOf("-Dcanarealm.lab-realm-file=$realmFile", "-Dcanarealm.lab-staff-realm-file=$staffFile",
+                            "-Dcanarealm.lab-partners-realm-file=$partnersFile",
                             "-Dcanarealm.lab-config-dir=$labConfigPath", "-Dcanarealm.keycloak-image=$image")
                     })
                 }

@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <section th:fragment="history(rows, caption)" class="card table-card" aria-labelledby="undo-history-h" th:unless="${rows.isEmpty()}">
-  <div class="card-head"><h2 id="undo-history-h" class="card-title">Undo history</h2><a class="more-link" th:href="@{/undo}">All undos</a></div>
+  <div class="card-head"><h2 id="undo-history-h" class="card-title">Undo history</h2><a class="more-link" th:href="@{${page.link('/undo')}}">All undos</a></div>
   <div class="table-scroll" role="region" th:attr="aria-label=${caption}" tabindex="0">
     <table>
       <caption class="visually-hidden" th:text="${caption}">Undo history of change 1</caption>

@@ -39,7 +39,7 @@ public final class SnapshotRecorder {
         this.normalizer = normalizer;
         this.store = store;
         this.clock = clock;
-        List<String> secrets = List.of(target.reader().clientSecret(), target.canary().clientSecret());
+        List<String> secrets = target.knownSecrets();
         this.redactor = new SecretRedactor(secrets);
         this.masker = new SecretMasker(secrets);
         this.listener = listener;

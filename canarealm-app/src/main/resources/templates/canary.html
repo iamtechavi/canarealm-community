@@ -7,7 +7,7 @@
   <th:block th:replace="~{fragments/page :: sitebanners}"></th:block>
   <div class="page-head">
     <div>
-      <p class="eyebrow">Monitoring</p>
+      <p class="eyebrow" th:text="${page.multi()} ? ${'Realm ' + page.realm()} : 'Monitoring'">Monitoring</p>
       <h1>Token canary</h1>
       <p class="page-sub">The token canary logs in as client <strong th:text="${fmt.quoted(o.clientId())}">'canarealm-canary'</strong> and checks that its token still carries what applications need.</p>
     </div>

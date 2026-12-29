@@ -7,6 +7,13 @@ import com.canarealm.app.alert.AlertProperties;
 import com.canarealm.app.check.ProblemProperties;
 import com.canarealm.app.check.RiskRules;
 import com.canarealm.app.check.SchedulerProperties;
+import com.canarealm.app.check.WatchedRealms;
+import com.canarealm.app.realms.RealmSettings;
+import com.canarealm.app.realms.RealmState;
+import com.canarealm.app.realms.RealmStates;
+import com.canarealm.app.storage.JdbcUiQueries;
+import com.canarealm.app.storage.UiRows.ProblemCounts;
+import com.canarealm.app.storage.UiRows.RealmRow;
 import com.canarealm.app.keycloak.KeycloakClock;
 import com.canarealm.app.web.CanaryOverview;
 import com.canarealm.app.web.Channels;
@@ -15,6 +22,7 @@ import com.canarealm.app.web.Masking;
 import com.canarealm.app.web.ProStatus;
 import com.canarealm.app.web.ProStatusSource;
 import com.canarealm.app.web.RulesOverview;
+import com.canarealm.app.web.ScopedRealm;
 import com.canarealm.app.web.UiProperties;
 import com.canarealm.app.web.UndoOverview;
 import com.canarealm.app.web.security.AdminAccount;
@@ -27,6 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
@@ -54,12 +63,17 @@ public class SettingsController {
     private final ObjectProvider<SignInMethod> signIn;
     private final Environment environment;
     private final Formats formats;
+    private final WatchedRealms realms;
+    private final JdbcUiQueries queries;
 
     public SettingsController(KeycloakTarget target, SchedulerProperties scheduler, ProblemProperties problems,
             AlertProperties alerts, AlertChannels channels, UiProperties ui, ProStatusSource pro,
             ObjectProvider<CanaryOverview> canary, ObjectProvider<RulesOverview> rules, RiskRules riskRules,
             ObjectProvider<AdminAccount> account, ObjectProvider<SignInMethod> signIn, Environment environment,
-            Clock clock, ObjectProvider<UndoOverview> undo, ObjectProvider<KeycloakClock> keycloakClock) {
+            Clock clock, ObjectProvider<UndoOverview> undo, ObjectProvider<KeycloakClock> keycloakClock,
+            WatchedRealms realms, JdbcUiQueries queries) {
+        this.realms = realms;
+        this.queries = queries;
         this.undo = undo;
         this.keycloakClock = keycloakClock;
         this.target = target;
@@ -97,18 +111,33 @@ public class SettingsController {
     public record Section(String id, String title, List<Row> rows) {
     }
 
+    public record RealmLine(String rowId, String name, String href, String watched, String access, String accessStyle,
+            String accessLine, String lastCheck, String advice) {
+    }
+
+    public record KeptRealm(String name, String href, String text) {
+    }
+
+    public record RealmsView(String intro, List<RealmLine> lines, List<KeptRealm> history, String note) {
+    }
+
     @GetMapping("/settings")
     String settings(Model model) {
         ProStatus status = proSource.current();
-        List<Section> sections = sections(status);
+        RealmsView realmsView = realmsView(status);
+        List<Section> sections = sections(status, realmsView != null);
         model.addAttribute("sections", sections);
+        model.addAttribute("realms", realmsView);
         model.addAttribute("title", "Settings");
         return "settings";
     }
 
-    private List<Section> sections(ProStatus pro) {
+    private List<Section> sections(ProStatus pro, boolean realmsSection) {
         List<Section> sections = new ArrayList<>(List.of(keycloak(), checks(), storage(), alerts(pro), canary(pro),
                 rules(pro), accepted(), signIn(pro)));
+        if (realmsSection) {
+            sections.add(1, realmsSection());
+        }
         UndoOverview overview = undo.getIfAvailable();
         if (pro.on(ProStatus.GUIDED_UNDO) && overview != null) {
             sections.add(undo(overview));
@@ -119,19 +148,111 @@ public class SettingsController {
     }
 
     private Section keycloak() {
-        return new Section("keycloak", "Keycloak", List.of(
+        List<Row> rows = new ArrayList<>(List.of(
                 row("Server URL", target.url().toString(), "canarealm.keycloak.url"),
-                row("Realm", target.realm(), "canarealm.keycloak.realm"),
-                row("Reader client id", target.reader().clientId(), "canarealm.keycloak.reader.client-id"),
+                row(realms.settings().several() ? "First realm" : "Realm", target.realm(), "canarealm.keycloak.realm"),
+                row("Reader client id", target.reader().clientId(), "canarealm.keycloak.reader.client-id")));
+        if (!target.readerInRealm()) {
+            rows.add(row("Reader realm", target.readerRealm(), "canarealm.keycloak.reader.realm"));
+        }
+        rows.addAll(List.of(
                 row("Reader secret", Masking.secret(target.reader().clientSecret()), "canarealm.keycloak.reader.client-secret"),
                 row("Canary client id", target.canary().clientId(), "canarealm.keycloak.canary.client-id"),
                 row("Canary secret", target.canary().hasSecret() ? Masking.HIDDEN : CANARY_SECRET_NOT_SET,
                         "canarealm.keycloak.canary.client-secret")));
+        return new Section("keycloak", "Keycloak", rows);
+    }
+
+    private Section realmsSection() {
+        RealmSettings settings = realms.settings();
+        boolean refused = realms.refusal().isPresent();
+        List<Row> rows = new ArrayList<>();
+        rows.add(row("Watched now", String.join(", ", realms.watched()), ""));
+        rows.add(row("More realms", settings.more().isEmpty() ? "None" : String.join(", ", settings.more())
+                + (refused ? " (not watched: " + (proSource.current().installed() ? "Pro feature" : "not in this build")
+                        + ")" : ""), "canarealm.keycloak.realms"));
+        rows.add(badge("All realms", settings.allRealms() ? (refused ? "On, not used" : "On") : "Off",
+                "canarealm.keycloak.all-realms", settings.allRealms() && !refused ? "ok" : "neutral"));
+        if (settings.allRealms()) {
+            rows.add(row("Excluded", settings.exclude().isEmpty() ? "None" : String.join(", ", settings.exclude()),
+                    "canarealm.keycloak.exclude-realms"));
+            rows.add(row("Realm limit", String.valueOf(settings.maxRealms()), "canarealm.keycloak.max-realms"));
+        }
+        rows.add(row("Checks at a time", String.valueOf(scheduler.parallelChecks()),
+                "canarealm.scheduler.parallel-checks"));
+        return new Section("realms", "Realms", rows);
+    }
+
+    private RealmsView realmsView(ProStatus pro) {
+        List<RealmRow> stored = queries.realms(target.url());
+        Set<String> watched = Set.copyOf(realms.watched());
+        List<RealmRow> history = stored.stream().filter(row -> !watched.contains(row.name())).toList();
+        if (!realms.settings().several() && history.isEmpty()) {
+            return null;
+        }
+        List<RealmLine> lines = new ArrayList<>();
+        int index = 0;
+        for (WatchedRealms.Entry entry : realms.entries()) {
+            index++;
+            RealmState state = entry.state();
+            String[] access = access(state, entry.watched());
+            String last = state.lastCheck() == null ? "Not checked yet" : formats.time(state.lastCheck()) + ", "
+                    + state.outcome();
+            String advice = state.access() == RealmState.Access.NO_ACCESS ? "Realm " + entry.name() + ": "
+                    + realms.states().advice(entry.name()) + ". The next check reads the realm; no restart is needed."
+                    : null;
+            lines.add(new RealmLine("realm-" + index, entry.name(), "/?realm=" + ScopedRealm.encode(entry.name()),
+                    entry.watched() ? "Yes, " + entry.how().text() : "No: " + entry.notWatched(), access[0], access[1],
+                    access[2], entry.watched() ? last : "", advice));
+        }
+        Map<Long, ProblemCounts> open = queries.openCountsByRealm();
+        List<KeptRealm> kept = history.stream().map(row -> new KeptRealm(row.name(), "/problems?state=all&realm="
+                + ScopedRealm.encode(row.name()), formats.plural(open.getOrDefault(row.id(), new ProblemCounts(0, 0))
+                .total(), "open problem") + ", kept from earlier checks")).toList();
+        String note = null;
+        if (realms.refusal().isPresent() && realms.settings().several()) {
+            note = pro.installed() ? "Canarealm Free watches one realm. Watching every realm of this Keycloak server is a"
+                    + " Canarealm Pro feature (docs/realms.md)."
+                    : "This build watches one realm. Watching every realm of a Keycloak server comes with the official"
+                    + " Canarealm image and a Canarealm Pro license (docs/realms.md).";
+        }
+        if (note == null && realms.settings().allRealms() && realms.refusal().isEmpty() && !realms.findsUngranted()) {
+            note = "A new realm that the reader holds no role of is not found, so it stays unwatched until someone gives"
+                    + " the reader its roles. To have such realms reported as Cannot read, give the reader the role"
+                    + " view-clients of client master-realm (setup-master-reader.sh --discover, see docs/realms.md).";
+        }
+        String id = target.reader().clientId();
+        String fixed = target.readerFollowsRealm() ? null : target.readerRealm();
+        String reader = watched.size() == 1 ? "The reader client " + id + " of realm " + (fixed == null
+                ? realms.primary() : fixed) + " reads it."
+                : fixed == null ? "The reader client " + id + " of each realm reads that realm."
+                : "The reader client " + id + " of realm " + fixed + " reads them.";
+        String intro = "Canarealm watches " + (watched.size() == 1 ? "realm " + realms.primary()
+                : watched.size() + " realms") + " at " + target.url() + ". " + reader;
+        return new RealmsView(intro, lines, kept, note);
+    }
+
+    private static String[] access(RealmState state, boolean watched) {
+        if (!watched) {
+            return new String[] {"Not watched", "outline", null};
+        }
+        List<String> hidden = state.notVisible().stream().filter(section -> !section.equals("groups")).toList();
+        return switch (state.access()) {
+            case READABLE -> hidden.isEmpty() ? new String[] {"Readable", "ok", null}
+                    : new String[] {"Readable, some parts hidden", "warning", "Not visible to the reader: "
+                            + String.join(", ", hidden) + "."};
+            case NO_ACCESS -> new String[] {"Cannot read", "warning", "The reader is missing roles for this realm."};
+            case NOT_FOUND -> new String[] {"Not found", "warning", "Keycloak answers 404 for this realm."};
+            case UNKNOWN -> new String[] {"Unknown", "neutral", "The last check failed before reading: "
+                    + (state.detail() == null ? "see the log" : state.detail())};
+            case NOT_CHECKED -> new String[] {"Not checked yet", "neutral", null};
+        };
     }
 
     private Section checks() {
         return new Section("checks", "Checks", List.of(
-                row("Check interval", formats.every(target.checkInterval()) + " (" + target.checkInterval() + ")",
+                row("Check interval", formats.every(target.checkInterval()) + " (" + target.checkInterval() + ")"
+                        + (realms.multi() ? " for each realm" : ""),
                         "canarealm.keycloak.check-interval"),
                 row("First check after startup", formats.exact(scheduler.initialDelay()) + " (" + scheduler.initialDelay()
                         + ")", "canarealm.scheduler.initial-delay"),
@@ -231,17 +352,31 @@ public class SettingsController {
         rows.add(badge("Undo", overview.state(), "canarealm.undo.enabled", overview.on() ? "ok" : "neutral"));
         rows.add(row("Writer client", overview.writerClientId().isEmpty() ? Masking.NOT_SET : overview.writerClientId(),
                 "canarealm.undo.writer.client-id"));
-        rows.add(row("Writer realm", overview.writerRealm() + (overview.writerRealmDefault() ? " (the watched realm)" : ""),
-                "canarealm.undo.writer.realm"));
+        rows.add(row("Writer realm", overview.writerRealm() + (overview.writerRealmDefault() ? realms.multi()
+                ? " (the first realm)" : " (the watched realm)" : ""), "canarealm.undo.writer.realm"));
         rows.add(row("Writer secret", overview.secretSet() ? Masking.HIDDEN : Masking.NOT_SET + " (only needed for the Pro"
                 + " undo)", "canarealm.undo.writer.client-secret"));
-        rows.add(row("Writes to", overview.writesTo(), ""));
+        rows.add(row("Writes to", writesTo(overview), ""));
         return new Section("undo", "Undo", rows);
+    }
+
+    private String writesTo(UndoOverview overview) {
+        if (!overview.on() || !realms.multi()) {
+            return overview.writesTo();
+        }
+        if (RealmStates.MASTER.equals(overview.writerRealm())) {
+            return "the realm of the change you undo, in any realm whose <realm>-realm roles the writer holds, at "
+                    + target.url() + "; only after a confirmed undo";
+        }
+        return "realm " + overview.writerRealm() + " only, at " + target.url() + ", only after a confirmed undo;"
+                + " changes of other realms cannot be undone";
     }
 
     private Section accepted() {
         String ids = problems.accepted().isEmpty() ? "None"
-                : problems.accepted().stream().map(String::valueOf).collect(Collectors.joining(", "));
+                : problems.accepted().stream().map(id -> realms.multi() ? queries.realmOfProblem(id)
+                        .map(row -> id + " (realm " + row.name() + ")").orElse(String.valueOf(id)) : String.valueOf(id))
+                        .collect(Collectors.joining(", "));
         return new Section("accepted", "Accepted by setting", List.of(row("Accepted problems", ids,
                 "canarealm.problems.accepted")));
     }

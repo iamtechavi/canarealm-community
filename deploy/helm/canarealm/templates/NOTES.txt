@@ -1,4 +1,4 @@
-Canarealm {{ .Values.image.tag | default .Chart.AppVersion }} watches the realm '{{ .Values.keycloak.realm }}' at {{ .Values.keycloak.url }}.
+Canarealm {{ .Values.image.tag | default .Chart.AppVersion }} watches the realm '{{ .Values.keycloak.realm }}' at {{ .Values.keycloak.url }}{{ if or .Values.keycloak.realms .Values.keycloak.allRealms }}, and with a Canarealm Pro license also {{ if .Values.keycloak.allRealms }}every realm the reader can list{{ else }}{{ join ", " .Values.keycloak.realms }}{{ end }}{{ end }}.
 
 Open the web interface:
 {{- if .Values.ingress.enabled }}

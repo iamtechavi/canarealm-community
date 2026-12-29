@@ -10,7 +10,9 @@ Canarealm reads one realm through the Keycloak admin REST API, as the client `ca
 sends `GET` requests. The reader has four read-only roles of `realm-management`: `view-realm`,
 `view-clients`, `view-events` and `view-identity-providers`, with *Full scope allowed* off and the
 `kc-admin-api` client scope (see [reader-permissions.md](reader-permissions.md)). With these roles it
-cannot change anything in Keycloak.
+cannot change anything in Keycloak. With several realms (Pro), one reader in the master realm holds the
+same four roles of each realm's client `<realm>-realm` and nothing else; it still cannot read users or
+secrets and cannot write (see [realms.md](realms.md#the-reader-account)).
 
 It reads:
 
@@ -226,8 +228,8 @@ source and the closed Pro module. Its GitHub Actions workflow `release.yml` runs
    valid license.
 4. cosign signs the image index and both platform images without a long-lived key ("keyless"): the
    signature is tied to the release workflow's GitHub identity and written to the public Sigstore
-   transparency log. Both SBOMs are attested to the images with cosign, and the workflow attests the
-   build provenance.
+   transparency log. Both SBOMs are attested to the images with cosign. When the optional build
+   provenance setting is on, the workflow also records GitHub build provenance.
 5. Only then does the version tag (for example `0.1.0`) point to the signed image.
 6. The Helm chart, with the signed image digest as its default, is pushed to
    `oci://ghcr.io/iamtechavi/charts` and signed the same way.
@@ -258,8 +260,8 @@ cosign verify "ghcr.io/iamtechavi/charts/canarealm:$version" \
   --certificate-identity "$identity" --certificate-oidc-issuer "$issuer"
 ```
 
-The release workflow also records GitHub build provenance. It belongs to the private build repository
-and cannot be read from outside it, so cosign is the check for everyone.
+GitHub build provenance is optional and off by default. When it is on, it belongs to the private build
+repository and cannot be read from outside it, so cosign is the check for everyone.
 
 Pin the digest in your deployment (`CANAREALM_IMAGE` in Compose, `image.digest` in Helm; a published
 chart already does), so that the image cannot change under the same tag. To see the digest of a tag:

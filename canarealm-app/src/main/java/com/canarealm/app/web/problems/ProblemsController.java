@@ -17,10 +17,10 @@ import com.canarealm.app.web.PageActions;
 import com.canarealm.app.web.Pages;
 import com.canarealm.app.web.ProStatus;
 import com.canarealm.app.web.ProStatusSource;
+import com.canarealm.app.web.ScopedRealm;
 import com.canarealm.app.web.security.SignedInUser;
 import com.canarealm.app.web.settings.SettingsController;
 import com.canarealm.app.web.undo.UndoController;
-import com.canarealm.core.config.KeycloakTarget;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Clock;
 import java.time.Instant;
@@ -52,7 +52,6 @@ public class ProblemsController {
 
     private final JdbcUiQueries queries;
     private final JdbcAnalysisStore analysis;
-    private final KeycloakTarget target;
     private final AlertProperties alerts;
     private final RiskRules rules;
     private final ProStatusSource pro;
@@ -60,14 +59,12 @@ public class ProblemsController {
     private final JdbcUndoStore undo;
     private final ObjectProvider<PageActions> actions;
 
-    public ProblemsController(JdbcUiQueries queries, JdbcAnalysisStore analysis, KeycloakTarget target,
-            AlertProperties alerts, RiskRules rules, ProStatusSource pro, Clock clock, JdbcUndoStore undo,
+    public ProblemsController(JdbcUiQueries queries, JdbcAnalysisStore analysis, AlertProperties alerts, RiskRules rules, ProStatusSource pro, Clock clock, JdbcUndoStore undo,
             ObjectProvider<PageActions> actions) {
         this.undo = undo;
         this.actions = actions;
         this.queries = queries;
         this.analysis = analysis;
-        this.target = target;
         this.alerts = alerts;
         this.rules = rules;
         this.pro = pro;
@@ -82,10 +79,10 @@ public class ProblemsController {
 
     @GetMapping("/problems")
     String problems(@RequestParam(name = "state", required = false) String state,
-            @RequestParam(name = "page", required = false) Integer page, Model model) {
+            @RequestParam(name = "page", required = false) Integer page, ScopedRealm scope, Model model) {
         ProblemFilter filter = filter(state);
         int current = Pages.page(page);
-        Optional<Long> realm = realmId();
+        Optional<Long> realm = scope.realmId();
         ProblemFilterCounts counts = realm.map(queries::problemCounts).orElse(new ProblemFilterCounts(0, 0, 0));
         ProblemPage problems = realm.map(id -> queries.problems(id, filter, (current - 1) * Pages.PAGE_SIZE,
                 Pages.PAGE_SIZE)).orElse(new ProblemPage(List.of(), 0));
@@ -97,15 +94,15 @@ public class ProblemsController {
                 new Filter("all", "All", counts.all(), filter == ProblemFilter.ALL)));
         model.addAttribute("filter", key);
         model.addAttribute("problems", problems);
-        model.addAttribute("pager", new Pages.Pager("/problems", "state=" + key, current, problems.total(),
+        model.addAttribute("pager", new Pages.Pager("/problems", scope.with("state=" + key), current, problems.total(),
                 Pages.PAGE_SIZE));
         model.addAttribute("title", "Problems");
         return "problems/list";
     }
 
     @GetMapping("/problems/{id}")
-    String problem(@PathVariable("id") long id, Model model, HttpServletResponse response) {
-        Optional<ProblemDetail> detail = realmId().flatMap(realm -> queries.problemDetail(realm, id, MAX_RUNS));
+    String problem(@PathVariable("id") long id, ScopedRealm scope, Model model, HttpServletResponse response) {
+        Optional<ProblemDetail> detail = scope.realmId().flatMap(realm -> queries.problemDetail(realm, id, MAX_RUNS));
         if (detail.isEmpty()) {
             return Pages.notFound(response, model, "There is no problem " + id + " in this Canarealm. A chat button may"
                     + " point at another installation.");
@@ -122,7 +119,7 @@ public class ProblemsController {
         PageActions pageActions = actions.getIfAvailable();
         model.addAttribute("action", pageActions == null || !shown.open() ? null
                 : pageActions.forProblem(id).orElse(null));
-        model.addAttribute("undoRuns", pageActions == null ? List.of() : realmId()
+        model.addAttribute("undoRuns", pageActions == null ? List.of() : scope.realmId()
                 .map(realm -> undo.runsForProblem(realm, id)).orElse(List.of()).stream().map(UndoController::row).toList());
         model.addAttribute("maxAttempts", alerts.sender().maxAttempts());
         model.addAttribute("minReason", MIN_REASON);
@@ -132,9 +129,9 @@ public class ProblemsController {
     }
 
     @GetMapping("/problems/{id}/accept")
-    String acceptForm(@PathVariable("id") long id, Model model, HttpServletResponse response,
+    String acceptForm(@PathVariable("id") long id, ScopedRealm scope, Model model, HttpServletResponse response,
             RedirectAttributes redirect) {
-        Optional<Problem> problem = realmId().flatMap(realm -> queries.problem(realm, id));
+        Optional<Problem> problem = scope.realmId().flatMap(realm -> queries.problem(realm, id));
         if (problem.isEmpty()) {
             return Pages.notFound(response, model, "There is no problem " + id + " in this Canarealm.");
         }
@@ -147,8 +144,9 @@ public class ProblemsController {
 
     @PostMapping("/problems/{id}/accept")
     String accept(@PathVariable("id") long id, @RequestParam(name = "reason", required = false) String reason,
-            Authentication authentication, Model model, HttpServletResponse response, RedirectAttributes redirect) {
-        Optional<Long> realm = realmId();
+            ScopedRealm scope, Authentication authentication, Model model, HttpServletResponse response,
+            RedirectAttributes redirect) {
+        Optional<Long> realm = scope.realmId();
         Optional<Problem> problem = realm.flatMap(realmId -> queries.problem(realmId, id));
         if (problem.isEmpty()) {
             return Pages.notFound(response, model, "There is no problem " + id + " in this Canarealm.");
@@ -163,7 +161,7 @@ public class ProblemsController {
         SignedInUser user = SignedInUser.of(authentication);
         String by = user == null ? "unknown" : user.display();
         if (problem.get().open() && analysis.acceptProblem(realm.get(), id, by, text, formats.now())) {
-            log.info("Problem {} was accepted in the web interface by {}", id, by);
+            log.info("Problem {} of realm '{}' was accepted in the web interface by {}", id, scope.name(), by);
             redirect.addFlashAttribute("message", "Problem " + id + " was accepted and closed. No \"fixed\" alert is"
                     + " sent.");
         } else {
@@ -227,10 +225,6 @@ public class ProblemsController {
 
     private HistoryLine line(Instant at, String text) {
         return new HistoryLine(formats.time(at), formats.iso(at), text);
-    }
-
-    private Optional<Long> realmId() {
-        return queries.realmId(target.url(), target.realm());
     }
 
     private static ProblemFilter filter(String state) {

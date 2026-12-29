@@ -630,7 +630,8 @@ a.wordmark:hover {
   outline-offset: -2px;
 }
 
-#nav-count {
+#nav-count,
+#nav-count-all {
   margin: -0.2rem 0 -0.2rem auto;
   padding-left: 0.5rem;
 }
@@ -2300,6 +2301,10 @@ table.diff tbody tr:last-child > td {
   margin-top: 0;
 }
 
+.card-section > * + .section-title {
+  margin-top: 1.25rem;
+}
+
 .change-items {
   margin: 0;
   padding: 0;
@@ -3346,5 +3351,155 @@ dialog > form {
   .badge,
   .count {
     print-color-adjust: exact;
+  }
+}
+
+.realm-switch {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.realm-switch > summary.topbar-realm {
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.realm-switch > summary::before {
+  content: none;
+}
+
+.realm-switch > summary:hover {
+  background: var(--subtle);
+}
+
+.realm-switch > summary .pi-chevron-down {
+  font-size: 0.7rem;
+  transition: transform var(--dur);
+}
+
+.realm-switch[open] > summary .pi-chevron-down {
+  transform: rotate(180deg);
+}
+
+.realm-switch-menu {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 998;
+  min-width: 16rem;
+  max-width: min(24rem, 90vw);
+  max-height: min(70vh, 30rem);
+  overflow: auto;
+  padding: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow-modal);
+}
+
+.realm-switch-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.realm-switch-menu li {
+  margin: 0;
+}
+
+.realm-switch-menu a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.realm-switch-menu a:hover {
+  background: var(--subtle);
+}
+
+.realm-switch-menu a[aria-current] {
+  background: var(--primary-soft);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.realm-switch-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-label-realm {
+  color: var(--sb-fg);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.realms-table th[scope="row"] a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.realms-table th[scope="row"] a:hover,
+.realms-table th[scope="row"] a:focus-visible {
+  text-decoration: underline;
+}
+
+@media (max-width: 767px) {
+  .realm-switch > .topbar-realm {
+    display: flex;
+    max-width: 100%;
+  }
+
+  .realm-switch .topbar-url {
+    display: none;
+  }
+
+  .topbar-actions {
+    flex: none;
+  }
+
+  .realm-switch-menu {
+    position: fixed;
+    top: calc(var(--topbar-h) - 0.25rem);
+    right: 0.5rem;
+    left: 0.5rem;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .realm-switch-menu a {
+    min-height: 2.75rem;
+  }
+
+  html:not(.js) .realm-switch[open] {
+    flex-basis: 100%;
+  }
+
+  html:not(.js) .realm-switch-menu {
+    position: static;
+    margin-top: 0.35rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .realm-switch-menu a[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@media print {
+  .realm-switch-menu {
+    display: none !important;
   }
 }

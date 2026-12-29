@@ -2,9 +2,14 @@ canarealm:
   keycloak:
     url: ""
     realm: ""
+    realms: []
+    all-realms: false
+    exclude-realms: [master]
+    max-realms: 50
     reader:
       client-id: canarealm-reader
       client-secret: ""
+      realm: ""
     canary:
       client-id: canarealm-canary
       client-secret: ""

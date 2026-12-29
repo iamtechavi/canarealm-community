@@ -92,7 +92,7 @@ public final class ChangeAnalyzer implements ChangeListener {
         this.channels = Set.copyOf(channels);
         this.clock = clock;
         this.acceptedProblems = new TreeSet<>(acceptedProblems);
-        this.redactor = new SecretRedactor(List.of(target.reader().clientSecret(), target.canary().clientSecret()));
+        this.redactor = new SecretRedactor(target.knownSecrets());
         this.fixNotes = fixNotes == null ? FixNotes.NONE : fixNotes;
     }
 

@@ -9,7 +9,7 @@
     <span class="notice-icon" aria-hidden="true"><i class="pi pi-search"></i></span>
     <h1>Not found</h1>
     <p th:text="${text}">There is no problem 42 in this Canarealm.</p>
-    <p><a class="btn" th:href="@{/}"><i class="pi pi-home" aria-hidden="true"></i>Back to the dashboard</a></p>
+    <p><a class="btn" th:href="@{${page.link('/')}}"><i class="pi pi-home" aria-hidden="true"></i>Back to the dashboard</a></p>
   </div>
 </main>
 <footer th:replace="~{fragments/page :: pagefooter}"></footer>
