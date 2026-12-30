@@ -4,7 +4,6 @@ package com.canarealm.app.alert;
 
 import com.canarealm.core.alert.Notifier;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,14 +52,10 @@ public class AlertConfiguration {
                     log.info("Mail alerts are on: the outbox is sent every {} to {} recipient(s)",
                             properties.sender().interval(), properties.mail().to().size());
                 } else {
-                    log.info("{} alerts are on: the outbox is sent every {}", title(sender.channel()),
-                            properties.sender().interval());
+                    log.info("{} alerts are on: the outbox is sent every {}",
+                            AlertChannels.displayName(sender.channel()), properties.sender().interval());
                 }
             }
-        }
-
-        private static String title(String channel) {
-            return channel.isEmpty() ? channel : channel.substring(0, 1).toUpperCase(Locale.ROOT) + channel.substring(1);
         }
     }
 
@@ -80,6 +75,14 @@ public class AlertConfiguration {
 
         @ConditionalOnBooleanProperty(name = "canarealm.alerts.slack.enabled")
         static class Slack {
+        }
+
+        @ConditionalOnBooleanProperty(name = "canarealm.alerts.teams.enabled")
+        static class WorkflowCards {
+        }
+
+        @ConditionalOnBooleanProperty(name = "canarealm.alerts.pagerduty.enabled")
+        static class IncidentEvents {
         }
     }
 }

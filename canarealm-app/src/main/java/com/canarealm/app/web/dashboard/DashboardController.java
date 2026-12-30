@@ -130,7 +130,7 @@ public class DashboardController {
         CanaryOverview overview = CanaryOverviews.of(canaries.getIfAvailable(), canary.getIfAvailable(), scope);
         CanaryRun lastRun = overview == null ? null
                 : realm.flatMap(id -> queries.canaryRuns(id, overview.clientId(), 1).stream().findFirst()).orElse(null);
-        List<Channels.Channel> channelList = Channels.of(channels, pro.current());
+        List<Channels.Channel> channelList = Channels.compact(Channels.of(channels, pro.current()));
         Card check = checkCard(last, snapshots, scope);
         Card canaryCard = canaryCard(overview, lastRun, scope);
         Card channelCard = channelCard(channelList, stats);

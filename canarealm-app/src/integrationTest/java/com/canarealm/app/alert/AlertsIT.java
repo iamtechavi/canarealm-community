@@ -53,6 +53,9 @@ import tools.jackson.databind.JsonNode;
         "canarealm.alerts.telegram.bot-token=" + AlertsIT.BOT_TOKEN,
         "canarealm.alerts.telegram.chat-id=-1001234567890",
         "canarealm.alerts.slack.enabled=true",
+        "canarealm.alerts.teams.enabled=true",
+        "canarealm.alerts.pagerduty.enabled=true",
+        "canarealm.alerts.pagerduty.routing-key=0123456789abcdef0123456789abcdef",
         "spring.datasource.url=jdbc:h2:mem:alerts-it;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1"})
 @ActiveProfiles("local")
 @DirtiesContext
@@ -63,6 +66,8 @@ class AlertsIT {
 
     static final ChatStandIn TELEGRAM = ChatStandIn.telegram();
     static final ChatStandIn SLACK = ChatStandIn.slack();
+    static final ChatStandIn WORKFLOW = ChatStandIn.answering(202, "");
+    static final ChatStandIn EVENTS = ChatStandIn.answering(202, "{\"status\":\"success\"}");
 
     private static final String INCIDENT_ROLE = "SALES_MANAGER";
     private static final String INCIDENT_SCOPE = "roles";
@@ -88,12 +93,16 @@ class AlertsIT {
         registry.add("spring.mail.port", () -> MAIL.getSmtp().getPort());
         registry.add("canarealm.alerts.telegram.api-url", TELEGRAM::url);
         registry.add("canarealm.alerts.slack.webhook-url", () -> SLACK.url() + "/services/T0ALERTS/B0ALERTS/alertsitsecret");
+        registry.add("canarealm.alerts.teams.webhook-url", () -> WORKFLOW.url() + "/workflows/1/invoke?sig=alertsitsig");
+        registry.add("canarealm.alerts.pagerduty.events-url", () -> EVENTS.url() + "/v2/enqueue");
     }
 
     @AfterAll
     static void stopStandIns() {
         TELEGRAM.close();
         SLACK.close();
+        WORKFLOW.close();
+        EVENTS.close();
     }
 
     @Autowired
@@ -210,6 +219,8 @@ class AlertsIT {
 
         assertThat(TELEGRAM.requests()).isEmpty();
         assertThat(SLACK.requests()).isEmpty();
+        assertThat(WORKFLOW.requests()).isEmpty();
+        assertThat(EVENTS.requests()).isEmpty();
         assertThat(jdbc.sql("SELECT COUNT(*) FROM canary_run").query(Long.class).single()).isZero();
         assertThat(jdbc.sql("SELECT DISTINCT channel FROM notification").query(String.class).list()).containsExactly("mail");
         assertThat(context.getBeansOfType(Notifier.class)).hasSize(1);
@@ -221,7 +232,11 @@ class AlertsIT {
                 .contains("canarealm.alerts.telegram.enabled is true, but this build has no Pro module, so the setting"
                         + " has no effect")
                 .contains("canarealm.alerts.slack.enabled is true, but this build has no Pro module, so the setting"
-                        + " has no effect");
+                        + " has no effect")
+                .contains("canarealm.alerts.teams.enabled is true, but this build has no Pro module, so the setting"
+                        + " has no effect")
+                .contains("canarealm.alerts.pagerduty.enabled is true, but this build has no Pro module, so the"
+                        + " setting has no effect");
     }
 
     private static String body(MimeMessage message) throws Exception {

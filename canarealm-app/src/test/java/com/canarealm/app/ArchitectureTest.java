@@ -58,9 +58,14 @@ import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.core.importer.Location;
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.HttpURLConnection;
 import java.net.http.HttpRequest;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -72,6 +77,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -86,7 +92,8 @@ class ArchitectureTest {
     private static final String CORE = "com.canarealm.core..";
     private static final String APP = "com.canarealm.app..";
     private static final String[] ALLOWED_FOR_THE_APP = {"java..", "javax..", "jakarta..", "org.springframework..",
-            "org.slf4j..", "tools.jackson..", "com.fasterxml.jackson.annotation..", "com.github.difflib..", CORE, APP};
+            "org.slf4j..", "tools.jackson..", "com.fasterxml.jackson.annotation..", "com.github.difflib..", "io.micrometer..",
+            CORE, APP};
 
     static final ImportOption NO_TEST_FIXTURES = (Location location) -> !location.contains("/testFixtures/")
             && !location.contains("-test-fixtures");
@@ -353,6 +360,29 @@ class ArchitectureTest {
     private static DescribedPredicate<JavaConstructorCall> constructorOf(List<Class<?>> types) {
         return DescribedPredicate.describe("a constructor of " + types.stream().map(Class::getSimpleName).toList(),
                 call -> types.stream().anyMatch(type -> call.getTargetOwner().isEquivalentTo(type)));
+    }
+
+    @Test
+    void theOpenBuildHoldsNoTeamsOrPagerDutyClient() throws IOException {
+        noClasses().that().resideInAnyPackage(CORE, APP)
+                .should().haveSimpleNameContaining("Teams").orShould().haveSimpleNameContaining("PagerDuty")
+                .because("Microsoft Teams and PagerDuty alerts are Canarealm Pro features")
+                .check(CLASSES);
+        List<String> found = new ArrayList<>();
+        for (Path root : List.of(Path.of("src/main"), Path.of("../canarealm-core/src/main"))) {
+            try (Stream<Path> files = Files.walk(root)) {
+                for (Path file : files.filter(Files::isRegularFile).toList()) {
+                    String text = new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1);
+                    for (String literal : List.of("events.pagerduty.com", "card.adaptive", "dedup_key", "routing_key",
+                            "powerplatform.com", "AdaptiveCard")) {
+                        if (text.contains(literal)) {
+                            found.add(file + ": " + literal);
+                        }
+                    }
+                }
+            }
+        }
+        assertThat(found).isEmpty();
     }
 
     @Test

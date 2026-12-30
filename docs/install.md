@@ -349,7 +349,7 @@ Risk rules on: scope-mapping, default-scope-removed, protocol-mapper
 The administrator 'admin' signs in with the configured bcrypt password
 Canarealm 0.1.0 configured for realm 'my-realm' at https://sso.example.com (reader client 'canarealm-reader', check interval PT5M)
 License keys trusted by this build: prod-2027a, prod-2027b
-Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo), watching all realms (all-realms)
+Canarealm Pro features are off (no license): token canary (token-canary), Telegram, Slack, Teams and PagerDuty alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo), watching all realms (all-realms)
 Check 1 of realm 'my-realm': changed, first snapshot 1 (hash 3f64b95d16ec), 747 ms
 ```
 

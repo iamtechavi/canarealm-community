@@ -238,7 +238,7 @@ class EditionAutoConfigurationTest {
         ProStatusSource proStatusSource() {
             ProStatus status = new ProStatus(true, "Canarealm Pro license", List.of(
                     new ProStatus.Feature(ProStatus.TOKEN_CANARY, "token canary", true),
-                    new ProStatus.Feature(ProStatus.CHAT_ALERTS, "Telegram and Slack alerts", false)));
+                    new ProStatus.Feature(ProStatus.CHAT_ALERTS, "Telegram, Slack, Teams and PagerDuty alerts", false)));
             return () -> status;
         }
     }

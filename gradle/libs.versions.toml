@@ -45,3 +45,5 @@ testcontainersPostgresql = { module = "org.testcontainers:testcontainers-postgre
 testcontainersKeycloak = { module = "com.github.dasniko:testcontainers-keycloak", version.ref = "testcontainersKeycloak" }
 greenmailJunit5 = { module = "com.icegreen:greenmail-junit5", version.ref = "greenmail" }
 javaDiffUtils = { module = "io.github.java-diff-utils:java-diff-utils", version.ref = "javaDiffUtils" }
+micrometerCore = { module = "io.micrometer:micrometer-core" }
+micrometerRegistryPrometheus = { module = "io.micrometer:micrometer-registry-prometheus" }

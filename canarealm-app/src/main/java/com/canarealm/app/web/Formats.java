@@ -168,6 +168,10 @@ public final class Formats {
         return CanaryTexts.error(kind);
     }
 
+    public String channel(String key) {
+        return Channels.name(key);
+    }
+
     public String firstLine(String text) {
         return text == null ? "" : text.lines().findFirst().orElse("").strip();
     }

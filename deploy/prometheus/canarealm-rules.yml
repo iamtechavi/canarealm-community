@@ -1,0 +1,85 @@
+groups:
+  - name: canarealm
+    rules:
+      - alert: CanarealmDown
+        expr: up{job="canarealm"} == 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "Prometheus cannot scrape Canarealm on {{ $labels.instance }}"
+          description: "Canarealm did not answer the scrape for 5 minutes, so no realm is watched and no alert is sent."
+      - alert: CanarealmNoSuccessfulCheck
+        expr: time() - canarealm_check_last_success_timestamp_seconds > 1800
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "No successful check of realm {{ $labels.realm }} for more than 30 minutes"
+          description: "The last successful check of realm {{ $labels.realm }} finished {{ $value | humanizeDuration }} ago. Look at the Canarealm log and the dashboard."
+      - alert: CanarealmChecksFailing
+        expr: increase(canarealm_checks_total{outcome="failed"}[30m]) > 2
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Checks of realm {{ $labels.realm }} keep failing"
+          description: "{{ $value | humanize }} checks of realm {{ $labels.realm }} failed in the last 30 minutes."
+      - alert: CanarealmDangerProblemOpen
+        expr: canarealm_problems_open{severity="danger"} > 0
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $value | humanize }} DANGER problem(s) open in realm {{ $labels.realm }}"
+          description: "Canarealm already sent an alert for each problem. Open the problem page to see what changed and how to fix it."
+      - alert: CanarealmAlertsFailing
+        expr: increase(canarealm_alerts_failed_total[1h]) > 0
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Canarealm gave up alerts on channel {{ $labels.channel }}"
+          description: "{{ $value | humanize }} alert(s) on channel {{ $labels.channel }} were not delivered in the last hour. The problem page shows the last error."
+      - alert: CanarealmAlertsStuck
+        expr: canarealm_alerts_pending > 0
+        for: 30m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Alerts wait in the outbox of channel {{ $labels.channel }}"
+          description: "{{ $value | humanize }} alert(s) of channel {{ $labels.channel }} have been waiting for more than 30 minutes."
+  - name: canarealm-licensed-features
+    rules:
+      - alert: CanarealmCanaryFailing
+        expr: canarealm_canary_last_outcome{outcome!="passed"} == 1
+        for: 15m
+        labels:
+          severity: page
+        annotations:
+          summary: "The token canary of realm {{ $labels.realm }} ended with {{ $labels.outcome }}"
+          description: "The last canary run of realm {{ $labels.realm }} did not pass for 15 minutes."
+      - alert: CanarealmCanaryNotPassing
+        expr: time() - canarealm_canary_last_passed_timestamp_seconds > 3600
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "No passed canary run in realm {{ $labels.realm }} for more than an hour"
+          description: "The last passed canary run of realm {{ $labels.realm }} started {{ $value | humanizeDuration }} ago."
+      - alert: CanarealmLicenseEndsSoon
+        expr: canarealm_license_valid_until_timestamp_seconds < time() + 14 * 86400
+        for: 1h
+        labels:
+          severity: ticket
+        annotations:
+          summary: "The Canarealm Pro license ends on {{ $value | humanizeTimestamp }}"
+          description: "Renew the license before it ends; after the grace period the Pro features turn off."
+      - alert: CanarealmRealmUnreadable
+        expr: canarealm_realm_access{state=~"no_access|not_found"} == 1
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Canarealm cannot read realm {{ $labels.realm }} ({{ $labels.state }})"
+          description: "Give the reader client the roles named in the Canarealm log, or check that the realm still exists."

@@ -175,6 +175,68 @@ Turning service accounts off and on again creates a new service-account user tha
 default roles. Its token still has `realm_access`, so the canary then fails with three expectations: the
 realm role, the client role and the audience.
 
+## Teams and PagerDuty without the real services
+
+Microsoft Teams and PagerDuty alerts are Canarealm Pro features of the official image, like the token
+canary above. The lab never talks to Microsoft or PagerDuty: two local recorders stand in for them. Write
+`build/chat-recorder.py` as shown in
+[docs/alerts.md](../../docs/alerts.md#trying-it-without-a-real-bot), then start the recorders from the
+repository root, each in its own terminal (ports 8193 and 8194 are not used by the lab):
+
+```bash
+python3 -I build/chat-recorder.py 8193 ''                                                    # Teams
+python3 -I build/chat-recorder.py 8194 '{"status":"success","message":"Event processed"}'    # PagerDuty
+```
+
+Start Canarealm as in the walk-through above, with your license settings and these values:
+
+```bash
+CANAREALM_ALERTS_TEAMS_ENABLED=true \
+CANAREALM_ALERTS_TEAMS_WEBHOOKURL='http://127.0.0.1:8193/workflows/lab/triggers/manual/paths/invoke?api-version=1&sig=lab' \
+CANAREALM_ALERTS_PAGERDUTY_ENABLED=true \
+CANAREALM_ALERTS_PAGERDUTY_EVENTSURL=http://127.0.0.1:8194/v2/enqueue \
+CANAREALM_ALERTS_PAGERDUTY_ROUTINGKEY=0123456789abcdef0123456789abcdef \
+CANAREALM_PUBLICURL=http://localhost:8190 \
+```
+
+The log shows `Microsoft Teams alerts are on: the outbox is sent every PT30S` and `PagerDuty alerts are
+on: ...`. What to expect:
+
+- `break-tokens.sh`: the Teams recorder prints two cards (`"type": "message"` with an Adaptive Card, the
+  red header "DANGER realm shop", the title and an "Open problem" button), first the `scope-mapping`
+  problem, then the token canary. The PagerDuty recorder prints two events with `"event_action":
+  "trigger"`, `"severity": "critical"` and the dedup keys `canarealm-<tag>-problem-1` and
+  `canarealm-<tag>-problem-2`. Canarealm logs the tag once: `PagerDuty dedup keys of this installation
+  look like canarealm-<tag>-problem-<id>`.
+- `fix-tokens.sh --delete-role`: two green "FIXED" cards and two events with `"event_action": "resolve"`
+  and the same dedup keys.
+- Accepting a WARNING problem on its page gives a resolve within one sender interval, but no Teams card,
+  the same rule as for e-mail.
+
+To see the retries, stop a recorder with Ctrl+C: the next alert logs `could not be sent by teams (attempt
+1), next attempt in PT30S`, and it goes out once the recorder runs again. Canarealm treats the recorder's
+200 like the 202 of the real services.
+
+### Metrics in the lab
+
+Add a token and turn metrics on in the same command:
+
+```bash
+CANAREALM_METRICS_ENABLED=true CANAREALM_METRICS_TOKEN=canarealm-metrics-0123456789abcdef-lab-secret \
+```
+
+Then, from a second terminal:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8190/actuator/prometheus          # 401
+curl -s -H 'Authorization: Bearer canarealm-metrics-0123456789abcdef-lab-secret' \
+  http://localhost:8190/actuator/prometheus | grep '^canarealm_'
+```
+
+The output has `canarealm_checks_total`, `canarealm_problems_open`, `canarealm_alerts_sent_total` per
+channel and, with a license, `canarealm_canary_runs_total` and `canarealm_license_phase`. The metric list
+is in [docs/metrics.md](../../docs/metrics.md).
+
 ## Lab-only credentials
 
 > **WARNING: these are public lab values. They exist only so that the scripts and the Canarealm
@@ -546,7 +608,7 @@ The notes live in the repository's `docs/` folder:
 
 - [docs/incident.md](../../docs/incident.md): the incident in plain English, and the Keycloak rule
   behind it, with verified citations.
-- [docs/alerts.md](../../docs/alerts.md): Canarealm's alerts (e-mail, Telegram, Slack) and how to test
+- [docs/alerts.md](../../docs/alerts.md): Canarealm's alerts (e-mail, Telegram, Slack, Teams, PagerDuty) and how to test
   them with Mailpit and local recorders.
 - [docs/canary.md](../../docs/canary.md): the token canary, its expectations and how to set up its client.
 - [docs/web-ui.md](../../docs/web-ui.md): Canarealm's web interface, signing in with the administrator

@@ -164,8 +164,8 @@
           <thead><tr><th scope="col">Channel</th><th scope="col">Alert</th><th scope="col">Status</th><th scope="col">Last error</th></tr></thead>
           <tbody>
             <tr th:each="n : ${detail.notifications()}">
-              <th scope="row" th:text="${n.channel() == 'mail' ? 'E-mail' : (n.channel() == 'telegram' ? 'Telegram' : (n.channel() == 'slack' ? 'Slack' : n.channel()))}">E-mail</th>
-              <td th:text="${n.kind() == 'opened' ? 'Problem opened' : 'Fixed'}">Problem opened</td>
+              <th scope="row" th:text="${fmt.channel(n.channel())}">E-mail</th>
+              <td th:text="${n.kind() == 'opened' ? 'Problem opened' : (problem.resolution() == null or problem.resolution() == 'fixed' ? 'Fixed' : 'Closed')}">Problem opened</td>
               <td>
                 <th:block th:if="${n.status() == 'sent'}"><strong class="badge badge-ok">Sent</strong> <time class="meta" th:datetime="${fmt.iso(n.sentAt())}" th:text="${fmt.clock(n.sentAt())}"></time></th:block>
                 <th:block th:if="${n.status() == 'pending'}"><strong class="badge badge-neutral">Waiting</strong> <span class="meta" th:text="${n.attempts() == 0} ? 'not sent yet' : 'attempt ' + ${n.attempts() + 1} + ' of ' + ${maxAttempts} + ', next at ' + ${fmt.clock(n.nextAttemptAt())}">attempt 2 of 10</span></th:block>
@@ -178,7 +178,7 @@
       </div>
       <th:block th:each="n : ${detail.notifications()}">
         <details class="mail-text" th:if="${n.channel() == 'mail'}">
-          <summary th:text="${n.kind() == 'opened' ? 'Show the e-mail text of the alert' : 'Show the e-mail text of the fixed message'}">Show the e-mail text</summary>
+          <summary th:text="${n.kind() == 'opened' ? 'Show the e-mail text of the alert' : (problem.resolution() == null or problem.resolution() == 'fixed' ? 'Show the e-mail text of the fixed message' : 'Show the e-mail text of the closing message')}">Show the e-mail text</summary>
           <p class="meta" th:text="'Subject: ' + ${n.subject()}">Subject</p>
           <pre th:text="${n.body()}">DANGER: …</pre>
         </details>

@@ -12,6 +12,7 @@ import com.canarealm.core.rules.Finding;
 import com.canarealm.core.snapshot.CanonicalPath;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public final class AlertRenderer {
 
@@ -94,6 +95,28 @@ public final class AlertRenderer {
                 + " no longer has the configuration that opened this problem." : "Closed because " + Names.oneLine(reason) + ".";
         ChatSummary chat = new ChatSummary("FIXED", context.realm(), problem.title(), "What changed", sentences(related),
                 null, null, who(related), null, note, problem.ruleId(), problem.id(), context.detectedAt());
+        return new Alert(NotificationKind.RESOLVED, subject, body.toString(), chat);
+    }
+
+    public Alert closed(ClosedProblem problem) {
+        String label = problem.resolution() == null || problem.resolution().isBlank() ? "CLOSED"
+                : problem.resolution().strip().toUpperCase(Locale.ROOT);
+        String subject = subject(label, problem.realm(), problem.title());
+        String because = problem.reason() == null || problem.reason().isBlank()
+                ? "The problem was closed as " + label.toLowerCase(Locale.ROOT) + "."
+                : "Closed because " + Names.oneLine(problem.reason()) + ".";
+        StringBuilder body = new StringBuilder();
+        body.append(label).append(": ").append(problem.title()).append("\n\n");
+        body.append("Realm: ").append(problem.realm()).append('\n');
+        if (problem.closedAt() != null) {
+            body.append("Closed: ").append(WhoLine.TIME.format(problem.closedAt())).append('\n');
+        }
+        body.append("Rule: ").append(problem.ruleId()).append(", severity was ").append(problem.severity().name())
+                .append("\n\n");
+        body.append(because).append("\n\n");
+        footer(body, String.valueOf(problem.problemId()), problem.ruleId(), problem.subjectKey());
+        ChatSummary chat = new ChatSummary(label, problem.realm(), problem.title(), "What changed", List.of(), null, null,
+                null, null, because, problem.ruleId(), problem.problemId(), problem.closedAt());
         return new Alert(NotificationKind.RESOLVED, subject, body.toString(), chat);
     }
 

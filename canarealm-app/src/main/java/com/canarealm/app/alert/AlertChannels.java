@@ -11,6 +11,17 @@ public record AlertChannels(Set<String> names) {
         names = Set.copyOf(new TreeSet<>(names));
     }
 
+    public static String displayName(String channel) {
+        return switch (channel) {
+            case "mail" -> "E-mail";
+            case "telegram" -> "Telegram";
+            case "slack" -> "Slack";
+            case "teams" -> "Microsoft Teams";
+            case "pagerduty" -> "PagerDuty";
+            default -> channel;
+        };
+    }
+
     @Override
     public String toString() {
         return new TreeSet<>(names).toString();

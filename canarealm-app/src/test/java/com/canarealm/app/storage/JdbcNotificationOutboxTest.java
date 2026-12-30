@@ -10,9 +10,11 @@ import com.canarealm.core.snapshot.CanonicalJson;
 import com.canarealm.core.snapshot.CanonicalSnapshot;
 import com.canarealm.core.snapshot.SavedSnapshot;
 import java.net.URI;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,25 @@ class JdbcNotificationOutboxTest {
                 .param("realm", realm).param("change", snapshot.changeId()).param("snapshot", snapshot.snapshotId())
                 .param("at", OffsetDateTime.ofInstant(T0, ZoneOffset.UTC)).update();
         return database.jdbc().sql("SELECT MAX(id) FROM problem").query(Long.class).single();
+    }
+
+    private void close(long id, String resolution, String reason) {
+        boolean accepted = resolution.equals("accepted");
+        OffsetDateTime at = OffsetDateTime.ofInstant(T0.plusSeconds(60), ZoneOffset.UTC);
+        database.jdbc().sql("""
+                        UPDATE problem SET state = 'resolved', open_marker = NULL, resolution = :resolution,
+                            resolved_reason = :reason, resolved_at = :at,
+                            resolved_change_id = (SELECT opened_change_id FROM problem WHERE id = :id AND :accepted = FALSE),
+                            accepted_at = CASE WHEN :accepted THEN :at END,
+                            accepted_by = CASE WHEN :accepted THEN 'admin' END
+                        WHERE id = :id""")
+                .param("resolution", resolution).param("reason", reason, Types.VARCHAR).param("at", at)
+                .param("accepted", accepted).param("id", id).update();
+    }
+
+    private List<String> rows(String channel) {
+        return database.jdbc().sql("SELECT kind || ' ' || status FROM notification WHERE channel = :channel ORDER BY id")
+                .param("channel", channel).query(String.class).list();
     }
 
     private long queue(String kind, String channel, Instant due) {
@@ -103,5 +124,65 @@ class JdbcNotificationOutboxTest {
 
         assertThat(outbox.due("mail", T0, 1)).hasSize(1);
         assertThat(outbox.due("mail", T0, 0)).isEmpty();
+    }
+
+    @Test
+    void aClosedProblemWithAnOpenedRowGetsOneClosingRowOnThatChannelOnly() {
+        long opened = queue("opened", "pager", T0);
+        queue("opened", "mail", T0);
+        outbox.markSent(opened, T0);
+        close(problem, "accepted", "it was accepted in Canarealm by admin");
+
+        assertThat(outbox.queueClosings("pager", T0.plusSeconds(90), 10)).isEqualTo(1);
+        assertThat(outbox.queueClosings("pager", T0.plusSeconds(91), 10)).isZero();
+
+        assertThat(rows("pager")).containsExactly("opened sent", "resolved pending");
+        assertThat(rows("mail")).containsExactly("opened pending");
+        PendingNotification closing = outbox.due("pager", T0.plusSeconds(90), 10).getFirst();
+        assertThat(closing.kind()).isEqualTo(NotificationKind.RESOLVED);
+        assertThat(closing.problemId()).isEqualTo(problem);
+        assertThat(closing.subject()).isEqualTo("ACCEPTED realm shop: t");
+        assertThat(closing.body()).contains("Closed because it was accepted in Canarealm by admin.")
+                .contains("Closed: 2026-12-21 10:01:00 UTC").contains("Rule: scope-mapping, severity was DANGER");
+        assertThat(closing.chat().label()).isEqualTo("ACCEPTED");
+        assertThat(closing.chat().problemId()).isEqualTo(problem);
+    }
+
+    @Test
+    void aReplacedProblemWaitsBehindItsOwnOpenedRow() {
+        long opened = queue("opened", "pager", T0);
+        close(problem, "replaced", "replaced by a newer problem: x");
+
+        assertThat(outbox.queueClosings("pager", T0, 10)).isEqualTo(1);
+        assertThat(outbox.due("pager", T0, 10)).extracting(PendingNotification::id).containsExactly(opened);
+        outbox.markSent(opened, T0);
+        assertThat(outbox.due("pager", T0, 10)).singleElement()
+                .satisfies(notification -> assertThat(notification.subject()).startsWith("REPLACED realm shop: "));
+    }
+
+    @Test
+    void nothingIsQueuedForOpenProblemsFailedOpenedRowsOrProblemsThatHaveAClosingRow() {
+        long opened = queue("opened", "pager", T0);
+        assertThat(outbox.queueClosings("pager", T0, 10)).isZero();
+
+        close(problem, "fixed", "done");
+        queue("resolved", "pager", T0);
+        assertThat(outbox.queueClosings("pager", T0, 10)).isZero();
+        assertThat(rows("pager")).containsExactly("opened pending", "resolved pending");
+
+        database.jdbc().sql("DELETE FROM notification WHERE kind = 'resolved'").update();
+        outbox.markFailed(opened, 1, T0, "refused");
+        assertThat(outbox.queueClosings("pager", T0, 10)).isZero();
+        assertThat(outbox.queueClosings("mail", T0, 10)).isZero();
+    }
+
+    @Test
+    void theLimitIsRespected() {
+        queue("opened", "pager", T0);
+        close(problem, "accepted", null);
+
+        assertThat(outbox.queueClosings("pager", T0, 0)).isZero();
+        assertThat(outbox.queueClosings("pager", T0, 1)).isEqualTo(1);
+        assertThat(rows("pager")).containsExactly("opened pending", "resolved pending");
     }
 }

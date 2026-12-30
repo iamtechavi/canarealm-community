@@ -31,7 +31,7 @@ without Spring, Keycloak or a database.
 | `snapshot.ChangeListener`: called after a new snapshot is stored, and at the start of every check for analyses that are still pending | `analysis.ChangeAnalyzer` (in core) | lambdas in `SnapshotRecorderTest` |
 | `analysis.AnalysisStore`: resource indexes, open problems, the analysis of a change, pending analyses, accepted problems | `storage.JdbcAnalysisStore` (app) | `InMemoryAnalysisStore` |
 | `alert.NotificationOutbox`: due notifications and their delivery state | `storage.JdbcNotificationOutbox` (app) | `FakeOutbox` in `OutboxSenderTest` |
-| `alert.Notifier`: `channel()`, `send(PendingNotification)`; throws `DeliveryException` with retry-after or "permanent" | `alert.MailNotifier` (app); the Telegram and Slack notifiers of the Pro module | anonymous notifiers in `OutboxSenderTest` |
+| `alert.Notifier`: `channel()`, `send(PendingNotification)`; throws `DeliveryException` with retry-after or "permanent" | `alert.MailNotifier` (app); the Telegram, Slack, Teams and PagerDuty notifiers of the Pro module | anonymous notifiers in `OutboxSenderTest` |
 | `http.OutboundHttp`: `HttpReply postJson(URI, String)`; its errors never contain the URL | `http.JdkOutboundHttp` (app) | fakes in the Pro module's tests |
 | `canary.CanaryTokenSource`: one fresh token per call | the Pro module (the canary client's login, with `keycloak.ClientCredentialsLogin`) | lambdas signing test tokens (Pro module tests) |
 | `canary.KeySetSource`: the realm's JWKS as text | the Pro module (a GET of the realm's key set) | lambdas (Pro module tests) |
@@ -54,7 +54,11 @@ Pro module: token canary -> CanaryTokenSource (the canary client's login)
                          -> CanaryStore (runs, problems, outbox) -> wakes the OutboxSenders
 
 AlertScheduling -> OutboxSender (one per channel) -> NotificationOutbox -> MailNotifier (JavaMailSender)
-                                                                        -> Pro module: Telegram, Slack (OutboundHttp)
+                                                                        -> Pro module: Telegram, Slack, Teams,
+                                                                           PagerDuty (OutboundHttp)
+
+/actuator/prometheus -> metrics filter chain (bearer token) -> ScrapeRefresh beans -> Prometheus registry
+                                                               (stored metrics from the database)
 ```
 
 ## Snapshot classes
@@ -117,8 +121,8 @@ The core knows what to read and how to compare it. The app knows how to talk HTT
 
 ## Token canary and chat classes
 
-The token canary, the Telegram and Slack notifiers, the license gate and the nine Pro risk rules are in
-the closed Pro module. These open classes are the ports and hooks they use:
+The token canary, the Telegram, Slack, Teams and PagerDuty notifiers, the license gate and the nine Pro
+risk rules are in the closed Pro module. These open classes are the ports and hooks they use:
 
 | Class | Module | Job |
 |---|---|---|
@@ -196,7 +200,8 @@ app reads what a module supplies through these extension points, all optional:
 |---|---|---|---|
 | `check.ExtraRules` | `SnapshotConfiguration` (the `RiskRules` bean) | the three free rules only | the nine Pro risk rules |
 | `check.AfterCheck` | `CheckRunner` | nothing runs after a check | the token canary, after a stored change |
-| `core.alert.Notifier` and `alert.OutboxSender` beans | `AlertConfiguration` (channel list and schedule) | e-mail only | Telegram and Slack |
+| `core.alert.Notifier` and `alert.OutboxSender` beans | `AlertConfiguration` (channel list and schedule) | e-mail only | Telegram, Slack, Microsoft Teams and PagerDuty; the PagerDuty sender also uses `storage.JdbcNotificationOutbox.queueClosings` to resolve replaced and accepted problems |
+| `metrics.ScrapeRefresh` and Micrometer `MeterBinder` beans | the metrics filter chain (before a scrape) and Spring Boot's meter registry | the free metrics (checks, problems, changes, alerts, snapshot size) | the canary, undo, license and realm access metrics |
 | `web.security.SignInMethod` | `WebSecurityConfiguration`, `LoginController`, `SettingsController` | the administrator password only | Keycloak sign-in |
 | `web.ProStatusSource` (a `web.ProStatus` per request) | the page model, the dashboard, the canary, settings and problem pages | "not in this build" (from `edition.EditionAutoConfiguration`) | the license status, the "Licensed to" line, the banner, the license details and the feature list, which change while Canarealm runs |
 | `keycloak.KeycloakClock`, `storage.JdbcAppState` | the settings page (Keycloak's clock); the Pro license clock | a note on the settings page when Keycloak's clock is off by more than a minute | the license time rules (see [license.md](license.md#the-clock)) |
@@ -246,7 +251,9 @@ Open, in the community source:
 
 Only in the official image, in the Pro module:
 
-- the logic of each Pro feature: the token canary with its login and key set adapters, Telegram and Slack,
+- the logic of each Pro feature: the token canary with its login and key set adapters, Telegram, Slack,
+  Microsoft Teams (the Adaptive Card and the workflow rules) and PagerDuty (the events, the dedup keys and
+  the resolves of closed problems), the Pro metrics,
   the nine Pro rules, Keycloak sign-in with roles, guided Undo and the license checks;
 - watching more than one realm: working out which realms are watched, listing the realms of the server,
   building the checks of each realm, the round that checks several realms with a few at a time, the
@@ -267,7 +274,7 @@ community source has none of them.
 | Key | Feature |
 |---|---|
 | `token-canary` | The token canary (see [canary.md](canary.md)) |
-| `chat-alerts` | Telegram and Slack alerts (see [alerts.md](alerts.md#telegram-and-slack)) |
+| `chat-alerts` | Telegram, Slack, Microsoft Teams and PagerDuty alerts (see [alerts.md](alerts.md#telegram-and-slack), [Teams](alerts.md#microsoft-teams) and [PagerDuty](alerts.md#pagerduty)) |
 | `pro-rules` | Nine more risk rules on the same `Rule` interface as the free rules (see [changes-and-rules.md](changes-and-rules.md#the-pro-rules)) |
 | `all-realms` | Watch every realm of one Keycloak server from one installation: named realms or all the reader can list, a realm switcher and an All realms page, a token canary per realm (see [realms.md](realms.md)) |
 | `multi-server` | Watch several Keycloak servers from one installation (planned) |
@@ -454,7 +461,32 @@ The main technical choices and the reason for each. The details are in the other
   complete text; Telegram and Slack get their own escaping and limits at send time.
 - **Bot tokens and webhook URLs never reach a log or an error column.** The chat HTTP client builds its
   error messages without the URL, settings are checked by Canarealm itself so that Spring's bind report
-  cannot print them, and both values are redacted from every stored error.
+  cannot print them, and both values are redacted from every stored error. The same holds for the Teams
+  workflow URL (and its `sig` value on its own) and the PagerDuty routing key.
+- **Teams cards put every dynamic text into a plain text run.** Adaptive Card text blocks read Markdown,
+  text runs do not, so a client or role name cannot add a link, bold text or a mention, and no escaping
+  table is needed. Cards stay below 20 KB, and Canarealm keeps to about 25 cards in 5 minutes itself,
+  because the workflow would otherwise throttle without telling the caller.
+- **PagerDuty gets one dedup key per problem, `canarealm-<tag>-problem-<id>`.** The random tag, kept in
+  `app_state`, separates installations on one service and survives restarts. A replaced problem resolves
+  the old key and triggers a new one instead of reusing it, because a trigger on an open key only adds to
+  the old alert, whose title and severity would stay. The new trigger goes out before the old resolve.
+- **Closings that send no "fixed" message are caught up from the database.** Replaced and accepted
+  problems, and problems closed while PagerDuty was off or the license was missing, get their resolve from
+  one query at each PagerDuty run (closed problems with a sent or pending trigger and no resolve yet), so
+  no close path had to change. FIXED problems keep getting their row in the same transaction as before.
+- **While the license is paused, PagerDuty still resolves.** New triggers are marked failed like the other
+  chat channels, but resolves go out, so no incident stays open for a problem that was fixed. A resolve for
+  a key that never triggered does nothing at PagerDuty.
+- **Metrics use a bearer token on the application port, not a localhost management port.** A port bound
+  to localhost cannot be reached by Prometheus in another container, and a separate management port would
+  move the health endpoints the probes use. The endpoint has its own stateless security chain (404 while
+  metrics are off, 401 without the token) in front of the sign-in chain, which is unchanged.
+- **Frequent events are counted in memory, everything else is read from the database before a scrape.**
+  Check and canary runs are in-memory counters that start at 0 after a restart, as Prometheus expects;
+  changes, alerts, undo runs, open problems and the snapshot size come from the database, cached for 15
+  seconds, so they survive restarts and include every realm. Labels are only realm, severity, channel,
+  outcome, phase, feature and state.
 
 ### Web interface
 

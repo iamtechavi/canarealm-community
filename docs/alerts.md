@@ -1,12 +1,17 @@
 # Alerts
 
 Canarealm sends one alert for every problem a risk rule or the token canary opens, and one "fixed" message
-when that problem is resolved. There are three channels:
+when that problem is resolved. There are five channels:
 
 - **E-mail**, part of the open-source core.
-- **Telegram** and **Slack**, Canarealm Pro features. They need a Canarealm Pro license; without one they
-  stay off, even when they are configured, and the startup log says so (see
-  [Telegram and Slack](#telegram-and-slack)).
+- **Telegram** and **Slack**, chat messages (see [Telegram and Slack](#telegram-and-slack)).
+- **Microsoft Teams**, a card posted to a channel through a Teams workflow (see
+  [Microsoft Teams](#microsoft-teams)).
+- **PagerDuty**, an incident that opens with the problem and resolves when the problem is closed (see
+  [PagerDuty](#pagerduty)).
+
+Telegram, Slack, Teams and PagerDuty are Canarealm Pro features (`chat-alerts`). They need a Canarealm Pro
+license; without one they stay off, even when they are configured, and the startup log says so.
 
 Every channel that is on gets every alert. What the rules check and how problems open and close is in
 [changes-and-rules.md](changes-and-rules.md), the token canary is in [canary.md](canary.md).
@@ -312,17 +317,24 @@ Description:
 Invalid Canarealm Pro configuration (canarealm.alerts.telegram): canarealm.alerts.telegram.bot-token does not look like a Telegram bot token (digits, a colon and the secret part)
 ```
 
+An `http` URL to another machine (not `localhost` or `127.x.x.x`) starts with a `WARN` line that names
+the property, because the bot token or the webhook secret would cross the network unencrypted; use
+`https` outside a lab.
+
 With a license, startup logs `Telegram alerts are on: the outbox is sent every PT30S` and `Slack alerts
 are on: ...` next to the mail line. Without a license it logs `canarealm.alerts.telegram.enabled is true,
-but Telegram and Slack alerts need a Canarealm Pro license; they stay off`, and nothing is queued for
-these channels. Startup never connects to Telegram or Slack.
+but Telegram, Slack, Teams and PagerDuty alerts need a Canarealm Pro license; they stay off`, and with a
+license that does not have the feature `... but this license does not include Telegram, Slack, Teams and
+PagerDuty alerts (chat-alerts); they stay off`. Nothing is queued for these channels then. Startup never
+connects to Telegram or Slack.
 
 ### Buttons and the public URL
 
 - Without `canarealm.public-url` (the default) messages have no buttons.
 - When it is set, every message gets one "Open problem <id>" button that links to
   `<public-url>/problems/<id>`: an inline keyboard in Telegram, an `actions` block with a URL button in
-  Slack. E-mails have no button.
+  Slack, an `Action.OpenUrl` in a Teams card. PagerDuty alerts get the same address as a link. E-mails have
+  no button.
 - The value must be an absolute `http` or `https` URL without credentials, query or fragment; trailing
   slashes are removed.
 - That address is the problem's page in Canarealm's web interface (see
@@ -486,6 +498,268 @@ With the lab and the `local` profile, `break-tokens.sh` then gives two messages 
 walk-through is in [docker/keycloak/README.md](../docker/keycloak/README.md#the-token-canary-in-the-lab).
 Stop the recorders with Ctrl+C.
 
+## Microsoft Teams
+
+Teams alerts are a Canarealm Pro feature (`chat-alerts`) of the official image. Microsoft retired the old
+Office 365 connectors, including their incoming webhooks, in 2026. Canarealm therefore posts to a **Teams
+workflow** (Power Automate) that is triggered by a webhook and posts an Adaptive Card to a channel. The
+workflow runs in your Microsoft 365 tenant; Canarealm only calls its URL. Teams gets the same alerts as
+Slack: the change alerts and the token canary alerts, opened and fixed.
+
+### Setting up the workflow
+
+1. In Teams, open the channel that should get the alerts, choose **More options (...)** next to the
+   channel name and then **Workflows**.
+2. Pick the template **Send webhook alerts to a channel** (older Teams versions call it "Post to a channel
+   when a webhook request is received"). You can also build a flow from scratch with the trigger "When a
+   Teams webhook request is received" and the action that posts a card to a channel.
+3. Check the team and the channel, then save. The trigger must allow **Anyone** to trigger the flow:
+   Canarealm sends no Microsoft sign-in token, and with "Any user in my tenant" the workflow refuses the
+   cards.
+4. Open the workflow's details and copy the webhook URL. It looks like
+   `https://<environment>.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/<id>/triggers/manual/paths/invoke?api-version=1&sp=...&sv=1.0&sig=...`.
+   The `sig` part is a shared access signature, so the whole URL is a secret: anyone who has it can post to
+   the channel. Deleting the workflow, or turning it off, revokes it.
+
+The cards are posted by the Workflows (Flow) bot of your tenant; Teams does not let a webhook choose another
+name or icon.
+
+### Settings
+
+```bash
+export CANAREALM_ALERTS_TEAMS_ENABLED=true
+export CANAREALM_ALERTS_TEAMS_WEBHOOKURL='https://...environment.api.powerplatform.com:443/powerautomate/...&sig=...'
+```
+
+| Property | Default | Meaning |
+|---|---|---|
+| `canarealm.alerts.teams.enabled` | `false` | `true` posts every alert to a Teams channel through a workflow |
+| `canarealm.alerts.teams.webhook-url` | none, required when enabled | The workflow's webhook URL with its query. It contains a secret and is never logged; the Settings page shows only its host |
+| `canarealm.public-url` | empty | Adds an "Open problem" button to every card (see [Buttons and the public URL](#buttons-and-the-public-url)) |
+
+At startup the URL is checked: it must be an absolute `http` or `https` URL without credentials or a
+fragment; the query is kept. An Office 365 connector URL (`...webhook.office.com/...`) stops the start
+with a hint to create a workflow instead. A URL without a `sig` parameter only logs a `WARN` line, because
+the workflow then needs a sign-in Canarealm does not send, and so does a plain `http` URL to another
+machine. With a license, startup logs `Microsoft Teams alerts are on: the outbox is sent every PT30S`.
+
+### What a card contains
+
+The request is a Teams message with one Adaptive Card (version 1.2, full width):
+
+```json
+{
+  "type": "message",
+  "attachments": [{
+    "contentType": "application/vnd.microsoft.card.adaptive",
+    "contentUrl": null,
+    "content": {
+      "type": "AdaptiveCard",
+      "version": "1.2",
+      "fallbackText": "DANGER realm shop: Role SALES_MANAGER was added to client scope 'roles'",
+      "msteams": {"width": "Full"},
+      "body": ["..."],
+      "actions": [{"type": "Action.OpenUrl", "title": "Open problem 1", "url": "https://canarealm.example.com/problems/1"}]
+    }
+  }]
+}
+```
+
+- A colored header with the label and the realm (red for DANGER, yellow for WARNING, green for FIXED) and
+  the title.
+- Up to five "what changed" (or "what failed") lines, then the likely cause for canary alerts, "Who", why
+  it matters, how to fix it, and for a fixed problem why it was closed.
+- A small footer with the Canarealm version, the problem id, the rule and the time.
+- An "Open problem" button when `canarealm.public-url` is set. It only opens a link; the card has no
+  button that sends anything back.
+
+Every name and sentence is a plain text run, so a client or role name can never add Markdown, a link or a
+mention. A card stays below 20 KB (Teams refuses messages above about 28 KB); if one would be larger,
+"Why it matters", the note, "Who" and the likely cause are left out first, then the lines after the second.
+
+### Delivery and limits
+
+- The workflow answers `202 Accepted` as soon as it has the request. That only means the workflow took it:
+  if the flow fails later (a deleted channel, a card the channel refuses), Canarealm cannot see it. Look at
+  the run history of the workflow in Power Automate when a card is missing.
+- A Teams workflow may post about 25 cards in 5 minutes. Canarealm keeps to that budget: the 26th card in
+  5 minutes holds the channel until the oldest post is 5 minutes old (the log says `The teams channel is
+  rate limited: nothing more is sent on it before <time>`), and the card is sent then.
+- HTTP 429 holds the channel as long as `Retry-After` asks (seconds or a date; 30 seconds when there is
+  none). 408, 5xx and network errors are retried with the usual backoff.
+- HTTP 400, 401, 403, 404 and 413 are given up at once and marked `failed`: a payload the workflow does
+  not accept, a workflow that needs a sign-in ("the workflow must let anyone trigger it"), a deleted
+  workflow or a changed URL, or a card that is too large. Canarealm does not follow redirects.
+- The cards are sent about 1.1 seconds apart, and the alert of a problem always before its "fixed" card.
+- Like Slack, Teams gets no card when a problem is replaced or accepted, the same rule as for e-mail.
+
+### What is sent to Teams
+
+The card holds exactly what a Slack message holds (see
+[What is sent to Telegram and Slack](#what-is-sent-to-telegram-and-slack)): the realm, the severity and
+the title, up to five change or failure sentences, the likely cause or fix, the "Who" line, why it matters
+and how to fix it, and the footer. It is kept by your Microsoft 365 tenant under its own retention rules.
+
+## PagerDuty
+
+PagerDuty alerts are a Canarealm Pro feature (`chat-alerts`) of the official image. Canarealm uses the
+PagerDuty Events API v2: a problem that opens triggers an alert on a PagerDuty service, and the alert is
+resolved when the problem is closed. PagerDuty's own rules then decide who is paged, how urgently, and
+whether alerts are grouped into one incident.
+
+### Setting up PagerDuty
+
+1. In PagerDuty, open the service that should get the alerts (or create one), go to **Integrations** and
+   add the integration **Events API V2**.
+2. Copy its **Integration Key**, 32 letters and digits. This is the routing key. It is a secret: anyone
+   who has it can open alerts on the service.
+3. If your account is in the EU region, use the EU address `https://events.eu.pagerduty.com/v2/enqueue`
+   for `events-url`. The US address forwards EU events, but PagerDuty recommends the EU one.
+
+### Settings
+
+```bash
+export CANAREALM_ALERTS_PAGERDUTY_ENABLED=true
+export CANAREALM_ALERTS_PAGERDUTY_ROUTINGKEY=...                 # the integration key
+export CANAREALM_ALERTS_PAGERDUTY_EVENTSURL=https://events.eu.pagerduty.com/v2/enqueue   # EU accounts only
+```
+
+| Property | Default | Meaning |
+|---|---|---|
+| `canarealm.alerts.pagerduty.enabled` | `false` | `true` triggers a PagerDuty alert for every opened problem and resolves it when the problem is closed |
+| `canarealm.alerts.pagerduty.routing-key` | none, required when enabled | The integration key of an Events API v2 integration, 32 letters and digits. Never logged |
+| `canarealm.alerts.pagerduty.events-url` | `https://events.pagerduty.com/v2/enqueue` | The Events API address; `https://events.eu.pagerduty.com/v2/enqueue` for EU accounts. No credentials, query or fragment |
+| `canarealm.alerts.pagerduty.source` | the host (and port) of `canarealm.keycloak.url` | The `source` of the alerts, the system they are about; one line of at most 255 characters |
+| `canarealm.public-url` | empty | Adds a link to the problem page to every alert |
+
+A key that does not look like an integration key, or a wrong URL, stops the start with a report that names
+the property but never the value. A plain `http` events URL to another machine logs a `WARN` line,
+because the routing key in the body would cross the network unencrypted. With a license, startup logs `PagerDuty alerts are on: the outbox is sent
+every PT30S` and, at the first send, `PagerDuty dedup keys of this installation look like
+canarealm-<tag>-problem-<id>`.
+
+### When Canarealm triggers and resolves
+
+| Canarealm | PagerDuty |
+|---|---|
+| A problem opens (DANGER or WARNING, a rule or the token canary) | `trigger`, severity `critical` for DANGER and `warning` for WARNING |
+| The problem is fixed (a later change, the canary passes again, an undo) | `resolve` with the same dedup key |
+| The problem is replaced by a newer one (the same subject changed again) | `trigger` for the new problem, then `resolve` for the old one, within one sender run |
+| The problem is accepted (in the web interface or with `canarealm.problems.accepted`) | `resolve` within one sender run |
+| An open problem follows a rename | nothing |
+| Canarealm sends the same alert twice (a restart between sending and recording) | the same dedup key, so PagerDuty adds it to the open alert |
+| The license ends or is withdrawn while Canarealm runs | no new trigger (such alerts are marked `failed` with the reason); resolves still go out, so no stale incident stays open |
+| Canarealm restarts without a license, and the license comes back later | at the first run the problems closed in the meantime are resolved |
+| PagerDuty was off when a problem opened, or its trigger was given up | nothing for that problem |
+
+Canarealm never acknowledges an alert; people do that in PagerDuty.
+
+**The dedup key** is `canarealm-<tag>-problem-<id>`. The problem id is Canarealm's problem id, and the tag is
+10 random letters and digits that Canarealm makes once and keeps in its database (`app_state`, name
+`pagerduty.dedup-tag`). The tag keeps the alerts of two installations apart when they use the same service,
+and a new database never adds alerts to incidents of the old one. A replaced problem gets a new key rather
+than reusing the old one, because a trigger with the key of an open alert only adds to that alert, and its
+title and severity would stay those of the old problem. PagerDuty can still group both alerts into one
+incident with its own alert grouping.
+
+Resolves go to the routing key that is set when they are sent. If you change the key while incidents are
+open, PagerDuty drops their resolves; resolve them by hand, or turn on PagerDuty's auto-resolve for the old
+service.
+
+### What an event contains
+
+A trigger for the lab incident, with `canarealm.public-url` set:
+
+```json
+{
+  "routing_key": "<the integration key>",
+  "event_action": "trigger",
+  "dedup_key": "canarealm-a2b3c4d5e6-problem-1",
+  "payload": {
+    "summary": "DANGER realm shop: Role SALES_MANAGER was added to client scope 'roles'",
+    "source": "sso.example.com",
+    "severity": "critical",
+    "timestamp": "2026-12-21T08:16:03Z",
+    "component": "shop",
+    "class": "scope-mapping",
+    "custom_details": {
+      "realm": "shop",
+      "rule": "scope-mapping",
+      "problem_id": 1,
+      "title": "Role SALES_MANAGER was added to client scope 'roles'",
+      "what_changed": ["Role SALES_MANAGER was added to the realm scope mapping of client scope 'roles'"],
+      "who": "added at 2026-12-21 08:16:01 UTC by an administrator of another realm (usually the master realm)",
+      "why_it_matters": "Client scope 'roles' had no role scope mappings, ...",
+      "how_to_fix": "Remove role SALES_MANAGER from the scope mapping of client scope 'roles' ...",
+      "problem_url": "https://canarealm.example.com/problems/1",
+      "canarealm": "1.1.0"
+    }
+  },
+  "client": "Canarealm",
+  "client_url": "https://canarealm.example.com",
+  "links": [{"href": "https://canarealm.example.com/problems/1", "text": "Open problem 1 in Canarealm"}]
+}
+```
+
+- `summary` is the label, the realm and the title, cut to PagerDuty's 1024 characters. `component` is the
+  realm and `class` the rule, so PagerDuty Event Orchestration can route on them.
+- The keys of `custom_details` are fixed: `realm`, `rule`, `problem_id`, `title`, `what_changed` (or
+  `what_failed` for the canary), `likely_cause`, `who`, `why_it_matters`, `how_to_fix`, `note` (for
+  example which problem it replaces), `problem_url` and `canarealm` (the version). Parts that are empty
+  are left out.
+- `client_url`, `links` and `problem_url` are there only when `canarealm.public-url` is set.
+- A resolve has only `routing_key`, `event_action: resolve` and `dedup_key`.
+
+### Delivery and limits
+
+- PagerDuty answers `202` when it accepted the event. It handles events in the background, so a 202 does
+  not prove that an alert was opened; the service's alert log shows it.
+- HTTP 429 holds the channel as long as `Retry-After` asks, and two minutes when there is none (PagerDuty
+  asks for a backoff of a few minutes). 5xx and network errors are retried with the usual backoff.
+- HTTP 400 (an event PagerDuty does not accept) and the other 4xx answers are given up at once and marked
+  `failed`; the stored error names PagerDuty's reason, never the routing key. A resolve that is given up
+  is not sent again, so its alert stays open in PagerDuty: resolve it there by hand. Its dedup key is
+  `canarealm-<tag>-problem-<id>` with the id from the problem page.
+- Events are sent about 1.1 seconds apart, and the trigger of a problem always before its resolve.
+- The alerts of replaced and accepted problems are resolved by the PagerDuty sender itself: at each run it
+  looks for closed problems whose trigger was sent or still waits to be sent (it was not given up) and
+  that have no resolve yet, and queues one. The problem page lists that row as "Closed".
+
+### What is sent to PagerDuty
+
+The trigger holds what a Slack message holds (see
+[What is sent to Telegram and Slack](#what-is-sent-to-telegram-and-slack)): the realm, the rule, the
+severity and the title, up to five change or failure sentences, the likely cause, the "Who" line, why it
+matters and how to fix it, and the problem id and link. `source` is the Keycloak host unless you set
+another value. Resolves carry only `routing_key`, `event_action` and `dedup_key`. PagerDuty keeps the
+alerts under its own retention rules.
+
+### Trying Teams and PagerDuty without the real services
+
+Both URLs can point at any HTTP server. The recorder from
+[Trying it without a real bot](#trying-it-without-a-real-bot) works for both; Teams expects an empty
+answer and PagerDuty a small JSON one. From the repository root, in two terminals:
+
+```bash
+python3 -I build/chat-recorder.py 8193 ''                                                    # Teams
+python3 -I build/chat-recorder.py 8194 '{"status":"success","message":"Event processed"}'    # PagerDuty
+```
+
+The recorder answers 200, which Canarealm treats like the 202 of the real services. Then start Canarealm
+with a Pro license and:
+
+```bash
+export CANAREALM_ALERTS_TEAMS_ENABLED=true
+export CANAREALM_ALERTS_TEAMS_WEBHOOKURL='http://127.0.0.1:8193/workflows/test/triggers/manual/paths/invoke?api-version=1&sig=test'
+export CANAREALM_ALERTS_PAGERDUTY_ENABLED=true
+export CANAREALM_ALERTS_PAGERDUTY_EVENTSURL=http://127.0.0.1:8194/v2/enqueue
+export CANAREALM_ALERTS_PAGERDUTY_ROUTINGKEY=0123456789abcdef0123456789abcdef
+```
+
+With the lab, `break-tokens.sh` gives two cards and two triggers (the `scope-mapping` problem and the token
+canary), and `fix-tokens.sh --delete-role` two "fixed" cards and two resolves with the same dedup keys
+([docker/keycloak/README.md](../docker/keycloak/README.md#teams-and-pagerduty-without-the-real-services)).
+
 ## Delivery and retries
 
 E-mails are not sent during the check. The analysis renders each e-mail when the problem opens or is fixed
@@ -525,9 +799,11 @@ script that searches raw messages must decode them first.
 
 | Table | Columns |
 |---|---|
-| `notification` | `problem_id`, `kind` (`opened`, `resolved`), `channel` (`mail`, `telegram`, `slack`), `status` (`pending`, `sent`, `failed`), `attempts`, `next_attempt_at`, `last_attempt_at`, `last_error`, `subject` (without the prefix), `body`, `chat_json` (the short form for chat messages), `created_at`, `sent_at` |
+| `notification` | `problem_id`, `kind` (`opened`, `resolved`), `channel` (`mail`, `telegram`, `slack`, `teams`, `pagerduty`), `status` (`pending`, `sent`, `failed`), `attempts`, `next_attempt_at`, `last_attempt_at`, `last_error`, `subject` (without the prefix), `body`, `chat_json` (the short form for chat messages), `created_at`, `sent_at` |
 
-There is at most one notification per problem, kind and channel. The table is created by
+There is at most one notification per problem, kind and channel. For PagerDuty the `resolved` row of a
+replaced or accepted problem has the label `REPLACED` or `ACCEPTED` in its subject. The PagerDuty dedup tag
+is the row `pagerduty.dedup-tag` of the `app_state` table. The table is created by
 `db/migration/V2__changes_problems_alerts.sql`; `V3__token_canary.sql` adds `chat_json`. To see the outbox
 in the H2 file (stop Canarealm first, see [configuration.md](configuration.md#looking-into-the-h2-file)):
 
@@ -610,4 +886,8 @@ stop the lab with `docker compose -f docker/keycloak/docker-compose.yml down -v`
   rest.
 - One incident usually gives two messages per channel, the change alert and the token canary alert, and
   later two "fixed" messages. They are not merged yet.
-- One Telegram chat and one Slack webhook per installation.
+- One Telegram chat, one Slack webhook, one Teams workflow and one PagerDuty routing key per installation.
+- Teams and PagerDuty accept a request before they handle it, so a card the workflow cannot post or an
+  event PagerDuty drops later is not visible to Canarealm.
+- PagerDuty alerts are triggered and resolved, never acknowledged, and the severity mapping is fixed
+  (DANGER `critical`, WARNING `warning`); use PagerDuty's event rules to change urgency.

@@ -9,7 +9,7 @@ Copyright 2026 Techavi.
 | What | Where | License |
 |---|---|---|
 | The free source: `canarealm-core`, `canarealm-app`, the build files, `build-logic/`, `docker/`, `deploy/`, `docs/` and scripts | [iamtechavi/canarealm-community](https://github.com/iamtechavi/canarealm-community) | Apache License 2.0, SPDX `Apache-2.0`, text in [canarealm-core/LICENSE](canarealm-core/LICENSE) and, in the community repository, in `LICENSE` at the top |
-| The Pro module: token canary, Telegram and Slack alerts, Keycloak sign-in, nine more risk rules | closed source, not in the community repository | Canarealm Pro Commercial License |
+| The Pro module: token canary, Telegram, Slack, Microsoft Teams and PagerDuty alerts, Keycloak sign-in, nine more risk rules | closed source, not in the community repository | Canarealm Pro Commercial License |
 | The official image `ghcr.io/iamtechavi/canarealm` | the free source plus the Pro module | both; the texts are in the image under `/licenses/` (`LICENSE-Apache-2.0.txt`, `LICENSE-Canarealm-Commercial.txt`) |
 
 Every module folder has its own `LICENSE` file, and every Java source file starts with the SPDX

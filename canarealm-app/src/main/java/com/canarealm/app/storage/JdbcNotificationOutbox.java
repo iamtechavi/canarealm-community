@@ -2,13 +2,18 @@
 // Copyright 2026 Techavi
 package com.canarealm.app.storage;
 
+import com.canarealm.core.alert.AlertRenderer;
 import com.canarealm.core.alert.ChatSummary;
+import com.canarealm.core.alert.ClosedProblem;
 import com.canarealm.core.alert.NotificationKind;
 import com.canarealm.core.alert.NotificationOutbox;
 import com.canarealm.core.alert.PendingNotification;
+import com.canarealm.core.analysis.QueuedNotification;
 import com.canarealm.core.describe.Names;
+import com.canarealm.core.rules.Severity;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 public class JdbcNotificationOutbox implements NotificationOutbox {
@@ -16,9 +21,42 @@ public class JdbcNotificationOutbox implements NotificationOutbox {
     private static final int MAX_ERROR_LENGTH = 2000;
 
     private final JdbcClient jdbc;
+    private final ProblemRows rows;
+    private final AlertRenderer renderer = new AlertRenderer();
 
     public JdbcNotificationOutbox(JdbcClient jdbc) {
         this.jdbc = jdbc;
+        this.rows = new ProblemRows(jdbc);
+    }
+
+    public int queueClosings(String channel, Instant now, int limit) {
+        List<ClosedProblem> closed = jdbc.sql("""
+                        SELECT p.id, p.title, p.rule_id, p.subject_key, p.severity, p.resolution, p.resolved_reason,
+                            p.resolved_at, r.name
+                        FROM notification o
+                        JOIN problem p ON p.id = o.problem_id
+                        JOIN realm r ON r.id = p.realm_id
+                        WHERE o.channel = :channel AND o.kind = 'opened' AND o.status <> 'failed' AND p.state = 'resolved'
+                          AND NOT EXISTS (SELECT 1 FROM notification c
+                                          WHERE c.problem_id = p.id AND c.channel = :channel AND c.kind = 'resolved')
+                        ORDER BY p.id
+                        LIMIT :limit""")
+                .param("channel", channel)
+                .param("limit", limit)
+                .query((rs, row) -> new ClosedProblem(rs.getLong("id"), rs.getString("name"), rs.getString("title"),
+                        Severity.fromCode(rs.getString("severity")), rs.getString("rule_id"), rs.getString("subject_key"),
+                        rs.getString("resolution"), rs.getString("resolved_reason"), Timestamps.instant(rs, "resolved_at")))
+                .list();
+        int queued = 0;
+        for (ClosedProblem problem : closed) {
+            try {
+                queued += rows.queue(problem.problemId(), List.of(new QueuedNotification(channel,
+                        renderer.closed(problem))), now);
+            } catch (DataIntegrityViolationException e) {
+                continue;
+            }
+        }
+        return queued;
     }
 
     @Override

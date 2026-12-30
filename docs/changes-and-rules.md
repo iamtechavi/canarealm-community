@@ -30,7 +30,7 @@ Unless a line says otherwise, the facts below were measured on Keycloak 26.8.3 i
    a new change of a subject that already has an open problem replaces that problem, and other findings
    open new problems (see [Problems](#problems)).
 8. **Outbox.** For every opened and every fixed problem, one notification is queued per alert channel
-   that is on (e-mail, and with a Pro license Telegram and Slack). The change items, events, problem
+   that is on (e-mail, and with a Pro license Telegram, Slack, Teams and PagerDuty). The change items, events, problem
    updates and queued notifications are written in one database transaction. The admin events are read
    before that transaction starts.
 9. **Sending.** A separate scheduled sender per channel sends the queued notifications, with retries (see

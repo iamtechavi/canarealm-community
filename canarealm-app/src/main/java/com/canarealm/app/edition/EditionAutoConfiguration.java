@@ -27,7 +27,8 @@ import org.springframework.core.env.Environment;
 public class EditionAutoConfiguration {
 
     static final List<String> PRO_SWITCHES = List.of("canarealm.alerts.telegram.enabled",
-            "canarealm.alerts.slack.enabled", "canarealm.ui.oidc.enabled");
+            "canarealm.alerts.slack.enabled", "canarealm.alerts.teams.enabled", "canarealm.alerts.pagerduty.enabled",
+            "canarealm.ui.oidc.enabled");
 
     static final String UNDO_WRITER = "canarealm.undo.writer.client-id";
 

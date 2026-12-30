@@ -1,7 +1,7 @@
 # License keys
 
-The Pro features of the official Canarealm image (the token canary, Telegram and Slack alerts, Keycloak
-sign-in, the nine Pro risk rules, Undo and watching all realms of a Keycloak server) need a Canarealm Pro
+The Pro features of the official Canarealm image (the token canary, Telegram, Slack, Microsoft Teams and
+PagerDuty alerts, Keycloak sign-in, the nine Pro risk rules, Undo and watching all realms of a Keycloak server) need a Canarealm Pro
 license key. This page explains how to
 enter a key, what Canarealm checks, what happens before and after the end date, and what the optional
 license refresh sends. A build from the community source has no Pro module and ignores all of this.
@@ -75,7 +75,7 @@ usual, and the log and the settings page say why:
 
 ```
 Canarealm Pro license key is not valid: it was changed after signing (the signature does not match)
-Canarealm Pro features are off (license key not valid): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo), watching all realms (all-realms)
+Canarealm Pro features are off (license key not valid): token canary (token-canary), Telegram, Slack, Teams and PagerDuty alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo), watching all realms (all-realms)
 ```
 
 A key signed with a key id that this version does not know says so: "it is signed with key prod-2031a,
@@ -132,7 +132,8 @@ each feature while it is off:
 | Feature | While off |
 |---|---|
 | Token canary | No runs. The earlier runs stay in the database; the canary page explains why it is off |
-| Telegram and Slack alerts | Not sent; such alerts are marked as failed with the reason, so no flood of old messages follows a renewal. E-mail alerts keep working |
+| Telegram, Slack and Teams alerts | Not sent; such alerts are marked as failed with the reason, so no flood of old messages follows a renewal. E-mail alerts keep working |
+| PagerDuty alerts | No new triggers (marked as failed with the reason). Resolves still go out, so the incidents of problems that close in the meantime do not stay open. After a restart without a license nothing is sent; when the license is back, the closed problems are resolved at the first run |
 | Pro risk rules | They find nothing new. Their open problems stay open and unchanged; the problem page says that they are not checked. After a renewal they are checked again at the next change in the realm |
 | Keycloak sign-in | The button is hidden, sign-in through Keycloak is refused, and Keycloak sessions end. The administrator password always works |
 | Undo | No undo runs. The Undo history stays readable |

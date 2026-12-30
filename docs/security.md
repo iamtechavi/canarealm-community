@@ -54,7 +54,7 @@ on another host.
 | `problem` | The problems the rules opened, and for an accepted problem who accepted it (a user name), when and why |
 | `notification` | The text of each alert, and its delivery state |
 | `canary_run`, `canary_failure` | The token canary's runs and failed expectations (Pro) |
-| `app_state` | A few named values of Canarealm itself. The Pro module keeps the latest time it has seen, the signing time of the newest license key, the newest key fetched by refresh, a signed blocked statement, the serial and result of the last list of blocked licenses (with a hash of the license id), and the time and outcome of the last refresh (Pro) |
+| `app_state` | A few named values of Canarealm itself. The Pro module keeps the latest time it has seen, the signing time of the newest license key, the newest key fetched by refresh, a signed blocked statement, the serial and result of the last list of blocked licenses (with a hash of the license id), the time and outcome of the last refresh, and the random tag of the PagerDuty dedup keys (Pro) |
 | `undo_run`, `undo_step` | Each undo: who started it (a user name and the sign-in method), when, the change and problem, the writer client, the plan's sentences, and each step's outcome with an HTTP status and a cleaned error (Pro) |
 
 The admin user id and the IP address of an admin event are personal data. Canarealm keeps them so that an
@@ -73,7 +73,10 @@ generated password is kept only in memory). The log has other personal data, see
   of them. The rules are in [snapshots.md](snapshots.md#secrets).
 - Error messages are cleaned of secrets and tokens and cut to 2000 characters before they are stored or
   logged.
-- The settings page of the web interface shows a secret only as "Set (hidden)" or "Not set".
+- The settings page of the web interface shows a secret only as "Set (hidden)" or "Not set". Webhook
+  URLs (Slack, the Teams workflow) are shown only with their host.
+- The Teams workflow URL, the PagerDuty routing key and the metrics token are never logged and never part
+  of a stored error. The metrics token is checked by comparing SHA-256 digests in constant time.
 - The log never contains a secret, a token, an admin user id or the IP address of an admin event. It
   does contain the browser's address of every password sign-in and of every browser that was locked out
   after wrong passwords, the Keycloak user name of every sign-in through Keycloak (also of a refused
@@ -94,12 +97,15 @@ Canarealm connects only to the addresses you configure:
 | PostgreSQL | all the time, when configured | free |
 | Keycloak's token endpoint as the canary client, and `<url>/realms/<realm>/protocol/openid-connect/certs` | every canary run (the keys are cached for 10 minutes) | Pro |
 | The Telegram Bot API (`canarealm.alerts.telegram.api-url`) and the Slack webhook | when there is an alert to send | Pro |
+| The Teams workflow URL (`canarealm.alerts.teams.webhook-url`), `POST` of an Adaptive Card | when there is an alert to send | Pro |
+| The PagerDuty Events API (`canarealm.alerts.pagerduty.events-url`, `https://events.pagerduty.com/v2/enqueue` by default), `POST` of a trigger or resolve event | when a problem opens or closes | Pro |
 | The issuer of Keycloak sign-in (`/token`, `/certs`, `/userinfo`) | only when someone signs in with Keycloak | Pro |
 | Keycloak `<url>/realms/<writer realm>/protocol/openid-connect/token`, as the writer, and `<url>/admin/realms/<realm>/...` with `POST`, `PUT` and `DELETE` | only when an administrator confirms an undo, once per undo | Pro, with the writer configured |
 | The license service, `GET <refresh url>/license/refresh` or `GET <refresh url>/blocked-keys` | once per refresh interval (24 hours by default), only when `canarealm.license.refresh.enabled` is `true` | Pro, off by default |
 
-Inbound, Canarealm listens on one port, 8190, for the web interface and the health endpoints. Keycloak
-never connects to Canarealm.
+Inbound, Canarealm listens on one port, 8190, for the web interface and the health endpoints, and for
+`/actuator/prometheus` when metrics are on. Keycloak never connects to Canarealm. Prometheus scrapes
+Canarealm, never the other way round: there is no push and no remote write.
 
 There is no telemetry, no update check and no other outbound connection. The license key is checked
 offline, with public keys built into Canarealm. The web pages load only Canarealm's own files, which are
@@ -125,6 +131,10 @@ installation that never connects keeps Pro until the date in its key. Details ar
   TLS proxy that sends forwarded headers. Sessions end after 30 minutes without a request and after 12
   hours at the latest.
 - Every page has a strict Content Security Policy and the usual security headers.
+- `/actuator/prometheus` answers 404 while metrics are off. When they are on, it needs the bearer token
+  from `canarealm.metrics.token` (compared in constant time) and nothing else: no session, no cookie, no
+  sign-in redirect, and a token in the query string does not count. A scrape holds counts, realm names and
+  channel names only, never user names, ids, addresses, secrets or URLs (see [metrics.md](metrics.md)).
 
 The details are in [web-ui.md](web-ui.md).
 

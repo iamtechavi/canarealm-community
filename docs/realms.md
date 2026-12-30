@@ -242,7 +242,7 @@ keeps realms by server URL and name. The history of the old name stays readable.
 - **Snapshots, changes, rules and problems** belong to their realm. A change in `partners` can only open a
   problem in `partners`. The rules and their limits are the same for every realm.
 - **Ids are global.** Problems, changes and undo runs keep one id across all realms, so the Open problem
-  buttons in Telegram and Slack (`/problems/<id>`) and the problem ids named in e-mails keep working, whatever
+  buttons in Telegram, Slack and Teams and the PagerDuty links (`/problems/<id>`) and the problem ids named in e-mails keep working, whatever
   realm is selected.
 - **`canarealm.problems.accepted`** keeps global problem ids. Each id is closed in its own realm at the
   start of that realm's next check.

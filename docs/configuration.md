@@ -52,8 +52,9 @@ From highest to lowest priority:
 | `logging.file.name` | `LOGGING_FILE_NAME` | none | Also write the log to this file, for example `/var/log/canarealm/canarealm.log`. Without it Canarealm logs only to the console (see [Logging](#logging)) |
 | `logging.level.<logger>` | `LOGGING_LEVEL_<LOGGER>` | `INFO` | Log level, for example `LOGGING_LEVEL_COM_CANAREALM=DEBUG` |
 | `spring.profiles.active` | `SPRING_PROFILES_ACTIVE` | none | `local`, together with `SPRING_CONFIG_ADDITIONAL_LOCATION=file:docker/keycloak/canarealm/`, loads the lab values |
-| `canarealm.alerts.*`, `spring.mail.*` | `CANAREALM_ALERTS_*`, `SPRING_MAIL_*` | all off | E-mail, Telegram and Slack alerts, see [Alerts](#alerts) |
-| `canarealm.public-url` | `CANAREALM_PUBLICURL` | empty | The address users reach the web interface at, for example `https://canarealm.example.com`. Adds an "Open problem" button to Telegram and Slack alerts that opens `<public-url>/problems/<id>`, and is the base of the Keycloak sign-in redirect |
+| `canarealm.alerts.*`, `spring.mail.*` | `CANAREALM_ALERTS_*`, `SPRING_MAIL_*` | all off | E-mail, Telegram, Slack, Microsoft Teams and PagerDuty alerts, see [Alerts](#alerts) |
+| `canarealm.public-url` | `CANAREALM_PUBLICURL` | empty | The address users reach the web interface at, for example `https://canarealm.example.com`. Adds an "Open problem" button to Telegram, Slack and Teams alerts and a link to PagerDuty alerts, all to `<public-url>/problems/<id>`, and is the base of the Keycloak sign-in redirect |
+| `canarealm.metrics.*` | `CANAREALM_METRICS_*` | off | The Prometheus endpoint and its bearer token, see [Metrics](#metrics) |
 | `canarealm.ui.*` | `CANAREALM_UI_*` | administrator `admin`, generated password | The web interface: the administrator password, the lockout after wrong passwords, the session lifetime and Keycloak sign-in, see [Web interface](#web-interface) |
 | `canarealm.canary.*` | `CANAREALM_CANARY_*` | on with a Pro license | The token canary, see [Token canary](#token-canary) |
 | `canarealm.rules.*` | `CANAREALM_RULES_*` | the limits below | Limits of the Pro risk rules, see [Risk rules](#risk-rules) |
@@ -82,7 +83,7 @@ application forces HTTP/1.1 for it. It turns redirects off: a monitor should tal
 configured address, and a redirect (for example from `http` to `https`, or to a proxy login page) usually
 means that `canarealm.keycloak.url` is wrong. These `spring.http.clients.*` settings apply to every HTTP client
 the application builds: the Keycloak client for the reader and the token canary, and the client for
-Telegram and Slack (connect and read timeouts, no redirects).
+Telegram, Slack, Teams and PagerDuty (connect and read timeouts, no redirects).
 
 ## Checks at startup
 
@@ -230,8 +231,10 @@ When mail alerts are on, startup logs `Mail alerts are on: the outbox is sent ev
 Each sent e-mail logs `Notification 1 (opened of problem 1) was sent by mail`; a failed attempt logs a
 `WARN` line with the retry time. Addresses are never logged.
 
-Telegram and Slack alerts are Canarealm Pro features and need a Canarealm Pro license. Their settings, the
-message format and the delivery rules are in [alerts.md](alerts.md#telegram-and-slack):
+Telegram, Slack, Microsoft Teams and PagerDuty alerts are Canarealm Pro features and need a Canarealm Pro
+license. Their settings, the message formats and the delivery rules are in
+[alerts.md](alerts.md#telegram-and-slack), [alerts.md](alerts.md#microsoft-teams) and
+[alerts.md](alerts.md#pagerduty):
 
 | Property | Environment variable | Default | Meaning |
 |---|---|---|---|
@@ -242,12 +245,38 @@ message format and the delivery rules are in [alerts.md](alerts.md#telegram-and-
 | `canarealm.alerts.telegram.message-thread-id` | `CANAREALM_ALERTS_TELEGRAM_MESSAGETHREADID` | none | Topic id in a forum group |
 | `canarealm.alerts.slack.enabled` | `CANAREALM_ALERTS_SLACK_ENABLED` | `false` | `true` sends every alert to a Slack incoming webhook |
 | `canarealm.alerts.slack.webhook-url` | `CANAREALM_ALERTS_SLACK_WEBHOOKURL` | none, required when enabled | The webhook URL; it contains a secret and is never logged |
+| `canarealm.alerts.teams.enabled` | `CANAREALM_ALERTS_TEAMS_ENABLED` | `false` | `true` posts every alert as a card to a Teams channel through a workflow |
+| `canarealm.alerts.teams.webhook-url` | `CANAREALM_ALERTS_TEAMS_WEBHOOKURL` | none, required when enabled | The workflow's webhook URL with its query; it contains a secret and is never logged |
+| `canarealm.alerts.pagerduty.enabled` | `CANAREALM_ALERTS_PAGERDUTY_ENABLED` | `false` | `true` triggers a PagerDuty alert per opened problem and resolves it when the problem is closed |
+| `canarealm.alerts.pagerduty.routing-key` | `CANAREALM_ALERTS_PAGERDUTY_ROUTINGKEY` | none, required when enabled | The integration key of an Events API v2 integration (32 letters and digits); never logged |
+| `canarealm.alerts.pagerduty.events-url` | `CANAREALM_ALERTS_PAGERDUTY_EVENTSURL` | `https://events.pagerduty.com/v2/enqueue` | The Events API address; `https://events.eu.pagerduty.com/v2/enqueue` for EU accounts |
+| `canarealm.alerts.pagerduty.source` | `CANAREALM_ALERTS_PAGERDUTY_SOURCE` | the host and port of `canarealm.keycloak.url` | The `source` of the alerts; one line of at most 255 characters |
 
 An invalid value stops the application with a report that names the property, never its value:
 
 ```
 Description:
 Invalid Canarealm Pro configuration (canarealm.alerts.slack): canarealm.alerts.slack.webhook-url must be an absolute http or https URL
+```
+
+## Metrics
+
+Prometheus metrics are off by default. With `canarealm.metrics.enabled=true` Canarealm serves them at
+`/actuator/prometheus` on the application port, and every scrape needs `Authorization: Bearer <token>`.
+The metric list, the scrape configuration and example alert rules are in [metrics.md](metrics.md):
+
+| Property | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `canarealm.metrics.enabled` | `CANAREALM_METRICS_ENABLED` | `false` | `true` serves Prometheus metrics at `/actuator/prometheus` |
+| `canarealm.metrics.token` | `CANAREALM_METRICS_TOKEN` | none, required when enabled | The bearer token: 32 to 512 characters of letters, digits and `. _ ~ + / = -`. Never logged |
+
+`actuator.yml` exposes the `prometheus` endpoint and turns the Prometheus registry on only together with
+`canarealm.metrics.enabled`. A missing or malformed token, or `management.server.port` or
+`management.endpoints.web.path-mapping.prometheus` set while metrics are on, stops the start:
+
+```
+Description:
+Invalid metrics configuration (canarealm.metrics): canarealm.metrics.token must be set when metrics are enabled (CANAREALM_METRICS_TOKEN)
 ```
 
 ## Web interface
@@ -292,8 +321,8 @@ when the feature is licensed and on.
 
 ## Pro features
 
-The token canary, Telegram and Slack alerts, Keycloak sign-in to the web interface
-([web-ui.md](web-ui.md#keycloak-sign-in-pro)), the nine Pro risk rules
+The token canary, Telegram, Slack, Microsoft Teams and PagerDuty alerts, Keycloak sign-in to the web
+interface ([web-ui.md](web-ui.md#keycloak-sign-in-pro)), the nine Pro risk rules
 ([changes-and-rules.md](changes-and-rules.md#the-pro-rules)), Undo ([undo.md](undo.md)) and watching more
 than one realm ([realms.md](realms.md)) are Canarealm Pro features. They need a
 Canarealm Pro license. Without one they stay off, whatever their settings say, and the startup log lists
@@ -301,12 +330,16 @@ them:
 
 ```
 Risk rules on: scope-mapping, default-scope-removed, protocol-mapper
-Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo), watching all realms (all-realms)
-canarealm.alerts.telegram.enabled is true, but Telegram and Slack alerts need a Canarealm Pro license; they stay off
+Canarealm Pro features are off (no license): token canary (token-canary), Telegram, Slack, Teams and PagerDuty alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo), watching all realms (all-realms)
+canarealm.alerts.telegram.enabled is true, but Telegram, Slack, Teams and PagerDuty alerts need a Canarealm Pro license; they stay off
 canarealm.rules.lifetimes is set, but the Pro risk rules (pro-rules) need a Canarealm Pro license; they stay off
 canarealm.undo.writer.client-id is set, but guided undo (guided-undo) needs a Canarealm Pro license; undo stays off and Canarealm never uses the writer account
 More realms are configured (canarealm.keycloak.realms: partners), but watching more than one realm needs a Canarealm Pro license; Canarealm watches only realm 'shop'. The history of the other realms is kept
 ```
+
+With a license that does not have a feature, the line names the license instead, for example
+`canarealm.alerts.teams.enabled is true, but this license does not include Telegram, Slack, Teams and
+PagerDuty alerts (chat-alerts); they stay off`.
 
 The rest of Canarealm (snapshots, change items, the free rules, problems, e-mail alerts and the web
 interface with the administrator password) works the same with and without a license.
@@ -567,9 +600,11 @@ comparison on the page of each change, side by side, and offers it as a diff fil
 
 ## Health and info
 
-The actuator endpoints use the application port (8190 by default). Only two endpoints are exposed. The
-health endpoints are open, for container health checks; `/actuator/info` needs a sign-in to the web
-interface, like every page (see [web-ui.md](web-ui.md#signing-in)):
+The actuator endpoints use the application port (8190 by default). Only two endpoints are exposed, plus
+`prometheus` when metrics are on. The health endpoints are open, for container health checks;
+`/actuator/info` needs a sign-in to the web interface, like every page (see
+[web-ui.md](web-ui.md#signing-in)). `/actuator/prometheus` has its own rule: 404 while metrics are off, and
+the bearer token instead of a sign-in when they are on (see [metrics.md](metrics.md#how-the-endpoint-is-protected)):
 
 | Endpoint | Answer |
 |---|---|

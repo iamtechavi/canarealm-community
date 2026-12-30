@@ -294,7 +294,10 @@ class PagesIT {
                 .contains("Pro risk rules (pro-rules): wildcard redirect URIs, direct grants and the implicit flow")
                 .doesNotContain("canarealm.rules.lifetimes.access-token").doesNotContain("Sign-in and roles (sso-and-roles)")
                 .doesNotContain("CANAREALM_LICENSE_KEY").doesNotContain("http://localhost:8180/realms/staff")
-                .doesNotContain("Public URL");
+                .doesNotContain("Public URL")
+                .contains("Microsoft Teams").contains("PagerDuty").contains("Prometheus endpoint")
+                .doesNotContain("Teams webhook").doesNotContain("PagerDuty routing key")
+                .doesNotContain("bearer token required");
         assertThat(page).doesNotContain("canarealm-reader-lab-secret").doesNotContain("canarealm-canary-lab-secret")
                 .doesNotContain("canarealm-admin-lab-password").doesNotContain("canarealm-ui-lab-secret")
                 .doesNotContain("secops@lab.local");

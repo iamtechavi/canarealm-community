@@ -43,6 +43,7 @@ dependencies {
     implementation(libs.springBootSecurity)
     implementation(libs.springBootSecurityOauth2Client)
     implementation(libs.javaDiffUtils)
+    runtimeOnly(libs.micrometerRegistryPrometheus)
     runtimeOnly(libs.h2)
     runtimeOnly(libs.postgresql)
     runtimeOnly(libs.flywayPostgresql)

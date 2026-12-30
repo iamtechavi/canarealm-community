@@ -59,6 +59,15 @@ class WebSecurityIT {
     }
 
     @Test
+    void thePrometheusEndpointIsOffByDefaultForEveryone() throws Exception {
+        mvc.perform(get("/actuator/prometheus")).andExpect(status().isNotFound());
+        mvc.perform(get("/actuator/prometheus").header("Authorization", "Bearer any-token-at-all-0123456789abcdef"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/actuator/prometheus").with(user("admin").roles("ADMIN"))).andExpect(status().isNotFound());
+        assertThat(mvc.perform(get("/actuator/prometheus")).andReturn().getResponse().getContentAsString()).isEmpty();
+    }
+
+    @Test
     void theVersionedVendorFilesMayBeCachedButCanarealmsOwnFilesAndPagesMayNot() throws Exception {
         for (String path : new String[] {"/assets/vendor/primeicons-7.0.0/primeicons.css",
                 "/assets/vendor/htmx-2.0.11/htmx.min.js"}) {

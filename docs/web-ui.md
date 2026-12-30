@@ -313,7 +313,8 @@ The top answers "is anything wrong?":
   (DANGER and WARNING counts), **Changes today** (since 00:00 UTC), **Token canary** (passed, failed or
   error, or "Pro feature", or "Not in this build" in a build without the Pro module) and **Alert
   channels** (which are on, and how many alerts were sent, are waiting or were not delivered in the last
-  24 hours). The icon and the line at the bottom of a card
+  24 hours; the chat channels that are off share one line, for example "Telegram, Slack, Microsoft Teams,
+  PagerDuty: Pro feature"). The icon and the line at the bottom of a card
   show its state in colour: red for DANGER or a failure, amber for WARNING, green when all is well, blue
   for information such as today's changes, and grey when something is off, has not run yet or needs a
   license.
@@ -376,8 +377,10 @@ This is the page the "Open problem" button of a chat alert opens. Top to bottom:
 - **Why it matters** and **How to fix**, the same texts as in the alert;
 - the changes linked to the problem, and for a token canary problem its canary runs;
 - **History**: opened, replaced, fixed or accepted, and earlier problems of the same subject;
-- **Alerts**: each notification per channel (e-mail, Telegram, Slack): sent, waiting (with the next
-  attempt) or not delivered, the last error, and the e-mail text.
+- **Alerts**: each notification per channel (e-mail, Telegram, Slack, Microsoft Teams, PagerDuty): sent,
+  waiting (with the next attempt) or not delivered, the last error, and the e-mail text. A closing row of a
+  problem that was not fixed (a PagerDuty resolve for a replaced or accepted problem) reads "Closed"
+  instead of "Fixed".
 
 ### Accepting a problem
 
@@ -437,8 +440,8 @@ and every undo URL answers 404. How Undo works and how to set up the writer is i
 
 ### Settings `/settings`
 
-The effective configuration, read-only: Keycloak, checks, storage, alerts, token canary, risk rules,
-accepted problems, sign-in, Undo (only with a Canarealm Pro license that includes it), license and version.
+The effective configuration, read-only: Keycloak, checks, storage, alerts, metrics, token canary, risk
+rules, accepted problems, sign-in, Undo (only with a Canarealm Pro license that includes it), license and version.
 When more than one realm is configured, or the database still holds another realm, a **Realms** section
 follows the Keycloak section: the realm settings, a table of every realm (watched or not and why, reader
 access, last check), the roles to add for a realm the reader cannot read, and links to the kept history of
@@ -451,8 +454,9 @@ Canarealm Pro license also the nine Pro rules and their lifetime limits with pro
 where the license section says so too). Secrets are never shown: a secret is "Set (hidden)" or "Not set"
 (the canary secret, which only the Pro token canary needs, "Not set (only needed for the Pro token
 canary)"), an e-mail address keeps its first letter and its domain (`s•••@example.com`), a chat id its last three
-characters, a webhook its host, and a database its host, port and name only. Each row names its property
-and environment variable.
+characters, a webhook its host (also the Teams workflow URL), a PagerDuty routing key "Set (hidden)", and a
+database its host, port and name only. The metrics section shows whether the Prometheus endpoint is on,
+its address and the token as "Set (hidden)". Each row names its property and environment variable.
 
 With a Pro license key, the license section shows the status (for example "Active until 2027-01-24 (Pro,
 monthly)" or "Ends on 2027-01-24; a renewal brings a new key"), who the license is for, the plan, the number of Keycloak

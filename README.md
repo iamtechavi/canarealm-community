@@ -13,11 +13,11 @@ with its version. It is configured when it runs, with environment variables or a
 
 - **Community source** ([iamtechavi/canarealm-community](https://github.com/iamtechavi/canarealm-community)):
   the free features under the Apache License 2.0: snapshots, changes with who made them, the three free
-  risk rules, problems, e-mail alerts and the web interface, for one realm. You can build, test and run it
+  risk rules, problems, e-mail alerts, the web interface and Prometheus metrics, for one realm. You can build, test and run it
   yourself; see [Build the community edition](#build-the-community-edition).
 - **Official image** `ghcr.io/iamtechavi/canarealm`: the same free features plus the closed Pro module
-  (the token canary, Telegram and Slack alerts, Keycloak sign-in to the web interface, nine more risk
-  rules, Undo, and watching every realm of one Keycloak server instead of a single realm; see
+  (the token canary, Telegram, Slack, Microsoft Teams and PagerDuty alerts, Keycloak sign-in to the web
+  interface, nine more risk rules, Undo, and watching every realm of one Keycloak server instead of a single realm; see
   [docs/realms.md](docs/realms.md)). The Pro features stay off without a Canarealm Pro license key, and using only the free features
   of the unmodified image is allowed. The image is built, scanned and signed by the maintainer's release
   workflow; [docs/security.md](docs/security.md#checking-a-release) shows how to check it.
@@ -279,8 +279,8 @@ and an SMTP outage test are in [docs/alerts.md](docs/alerts.md).
 
 ### 6. Pro features
 
-The token canary, Telegram and Slack alerts, Keycloak sign-in to the web interface, nine more risk
-rules and Undo are Canarealm Pro features. They are part of the official image only, and need a Canarealm Pro
+The token canary, Telegram, Slack, Microsoft Teams and PagerDuty alerts, Keycloak sign-in to the web
+interface, nine more risk rules and Undo are Canarealm Pro features. They are part of the official image only, and need a Canarealm Pro
 license there. A build from the community source has no Pro module; its startup log says:
 
 ```
@@ -290,7 +290,7 @@ Canarealm Pro features are not part of this build: no Pro module is present, so 
 The official image without a license lists them as off:
 
 ```
-Canarealm Pro features are off (no license): token canary (token-canary), Telegram and Slack alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo), watching all realms (all-realms)
+Canarealm Pro features are off (no license): token canary (token-canary), Telegram, Slack, Teams and PagerDuty alerts (chat-alerts), sign-in and roles (sso-and-roles), Pro risk rules (pro-rules), guided undo (guided-undo), watching all realms (all-realms)
 ```
 
 The Pro risk rules report wildcard redirect URIs, direct access grants and the implicit flow, clients
@@ -308,7 +308,9 @@ minutes). With a license, the canary fails at the next check or canary run after
 `CANAREALM_CANARY_INTERVAL` lower to see it within seconds) with "realm_access is missing from the token"
 and names the change as the likely cause; the fix closes the problem again with a "fixed" message. How
 to set up the canary client and how the canary works is in [docs/canary.md](docs/canary.md), how to set
-up a Telegram bot or a Slack webhook in [docs/alerts.md](docs/alerts.md#telegram-and-slack), and a
+up a Telegram bot or a Slack webhook in [docs/alerts.md](docs/alerts.md#telegram-and-slack), a Teams
+workflow in [docs/alerts.md](docs/alerts.md#microsoft-teams), PagerDuty in
+[docs/alerts.md](docs/alerts.md#pagerduty), and a
 walk-through with the lab, Mailpit and local Telegram and Slack recorders in
 [docker/keycloak/README.md](docker/keycloak/README.md#the-token-canary-in-the-lab).
 
@@ -351,7 +353,8 @@ Canarealm reads its settings only at runtime. Nothing is replaced at build time,
 works for every installation.
 
 - `application.yml` holds the base settings (port 8190, virtual threads). It imports one file per topic:
-  `actuator.yml` (only `health` and `info` are exposed), `alerts.yml` (e-mail, Telegram and Slack alerts,
+  `actuator.yml` (`health` and `info`, and `prometheus` only when metrics are on), `alerts.yml` (e-mail
+  alerts and the chat channels,
   all off by default, and the SMTP timeouts), `keycloak.yml` (the watched Keycloak and the HTTP timeouts),
   `logging.yml` (the log pattern and the optional log file), `scheduler.yml` (when checks run),
   `storage.yml` (the database) and `ui.yml` (the web interface: sign-in, lockout, sessions). The official
@@ -404,8 +407,8 @@ Details are in [LICENSE.md](LICENSE.md).
 Version 0.1 (`0.1.0-SNAPSHOT`): early development, not released yet. With this version the whole incident
 is caught, shown and alerted on in the lab: the change and who made it, the e-mail alert, the web
 interface with the before-and-after view, the fix, and accepting an intended change; with a Canarealm Pro
-license also the token canary, the Telegram and Slack alerts, Keycloak sign-in, nine more risk rules and
-undoing the incident from the web interface.
+license also the token canary, the Telegram, Slack, Microsoft Teams and PagerDuty alerts, Keycloak sign-in,
+nine more risk rules and undoing the incident from the web interface.
 
 What works today:
 
@@ -433,9 +436,15 @@ What works today:
 - Pro (official image, with a license): the token canary logs in as a client every few minutes and right after every
   stored change, verifies the token's signature against the realm keys and checks its roles, audiences
   and claims. A broken token opens one DANGER problem that names the likely cause, repeated errors open a
-  WARNING, and the next passing run closes the problem. Telegram (Bot API) and Slack (incoming webhook)
-  get the same alerts as e-mail, in a short form, with retries that respect their rate limits. Without a
-  license no canary runs and no chat message is sent.
+  WARNING, and the next passing run closes the problem. Telegram (Bot API), Slack (incoming webhook) and
+  Microsoft Teams (a workflow that posts an Adaptive Card) get the same alerts as e-mail, in a short form,
+  with retries that respect their rate limits. PagerDuty (Events API v2) gets a trigger per opened problem
+  and a resolve when the problem is fixed, replaced or accepted, with one dedup key per problem. Without a
+  license no canary runs and no chat message or PagerDuty event is sent.
+- Prometheus metrics, off by default: `/actuator/prometheus` with a bearer token, check runs and their
+  duration, the last successful check, open problems, stored changes, alerts sent and failed per channel
+  and the snapshot size; with a license also the canary, undo runs, the license and the realm access. An
+  example rules file is in `deploy/prometheus` (see [docs/metrics.md](docs/metrics.md)).
 - A web interface on port 8190 shows the dashboard, every change with who made it and the two snapshots
   side by side, the problems with why they matter and how to fix them, the token canary and the effective
   settings. It is the page the chat alerts' "Open problem" buttons open. A problem can be accepted there,
@@ -483,9 +492,12 @@ Not built yet: read-only users, and the other Pro features listed in
   and which risk rules the data supports
 - [docs/changes-and-rules.md](docs/changes-and-rules.md): how two snapshots are compared, change items,
   who made a change, the twelve risk rules (free and Pro) and the problem lifecycle
-- [docs/alerts.md](docs/alerts.md): e-mail, Telegram and Slack alerts: setting up a bot and a webhook,
-  settings and content, buttons, delivery, retries and rate limits, what is sent, and how to test them
-  with the lab's Mailpit and local recorders
+- [docs/alerts.md](docs/alerts.md): e-mail, Telegram, Slack, Microsoft Teams and PagerDuty alerts:
+  setting up a bot, a webhook, a Teams workflow and a PagerDuty integration, settings and content, buttons,
+  delivery, retries and rate limits, what is sent, and how to test them with the lab's Mailpit and local
+  recorders
+- [docs/metrics.md](docs/metrics.md): Prometheus metrics: turning them on, the bearer token, the metric
+  list, a scrape configuration and example alert rules
 - [docs/canary.md](docs/canary.md): the token canary: setting up its client in Keycloak, its
   expectations, passed, failed and error, its problems, the likely cause and its limits
 - [docs/license.md](docs/license.md): Pro license keys: entering a key, what Canarealm checks offline, the

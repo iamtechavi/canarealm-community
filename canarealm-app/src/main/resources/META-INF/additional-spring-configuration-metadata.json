@@ -67,7 +67,18 @@
     {
       "name": "canarealm.public-url",
       "type": "java.lang.String",
-      "description": "Address under which users reach Canarealm, for example https://canarealm.example.com. Telegram and Slack alerts then get a button that opens the problem page there, and Keycloak sign-in uses it for its redirect address."
+      "description": "Address under which users reach Canarealm, for example https://canarealm.example.com. Chat alerts and Teams cards then get a button that opens the problem page there, PagerDuty incidents get a link to it, and Keycloak sign-in uses it for its redirect address."
+    },
+    {
+      "name": "canarealm.metrics.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Serve Prometheus metrics at /actuator/prometheus on the application port. Needs canarealm.metrics.token; every scrape must send it as a bearer token.",
+      "defaultValue": false
+    },
+    {
+      "name": "canarealm.metrics.token",
+      "type": "java.lang.String",
+      "description": "Bearer token that Prometheus sends to /actuator/prometheus: 32 to 512 characters of letters, digits and . _ ~ + / = -. Required when metrics are enabled; never logged."
     },
     {
       "name": "canarealm.problems.accepted",

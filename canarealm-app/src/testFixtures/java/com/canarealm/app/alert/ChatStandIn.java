@@ -15,7 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 public final class ChatStandIn implements AutoCloseable {
 
-    public record Request(String path, JsonNode body) {
+    public record Request(String path, String query, JsonNode body) {
     }
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -24,6 +24,10 @@ public final class ChatStandIn implements AutoCloseable {
     private final List<Request> requests = new CopyOnWriteArrayList<>();
 
     private ChatStandIn(String answer) {
+        this(200, answer);
+    }
+
+    private ChatStandIn(int status, String answer) {
         try {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         } catch (IOException e) {
@@ -31,9 +35,10 @@ public final class ChatStandIn implements AutoCloseable {
         }
         server.createContext("/", exchange -> {
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            requests.add(new Request(exchange.getRequestURI().getPath(), JSON.readTree(body)));
+            requests.add(new Request(exchange.getRequestURI().getPath(), exchange.getRequestURI().getRawQuery(),
+                    JSON.readTree(body)));
             byte[] reply = answer.getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(200, reply.length);
+            exchange.sendResponseHeaders(status, reply.length == 0 ? -1 : reply.length);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(reply);
             }
@@ -47,6 +52,10 @@ public final class ChatStandIn implements AutoCloseable {
 
     public static ChatStandIn slack() {
         return new ChatStandIn("ok");
+    }
+
+    public static ChatStandIn answering(int status, String answer) {
+        return new ChatStandIn(status, answer);
     }
 
     public String url() {

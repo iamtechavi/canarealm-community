@@ -40,7 +40,8 @@ appear in your values file or in Helm's release history. The key names are fixed
 | `admin-password` | yes | `CANAREALM_UI_ADMIN_PASSWORD`, a `{bcrypt}` value. The pod does not start without it, so that no generated password ends up in the cluster's logs |
 | `mail-password` | when `mail.enabled` and your SMTP server needs a login | `SPRING_MAIL_PASSWORD` |
 | `database-password` | when `database.type` is `postgresql` | `SPRING_DATASOURCE_PASSWORD` |
-| `oidc-client-secret`, `telegram-bot-token`, `slack-webhook-url` | optional, for Pro features | `CANAREALM_UI_OIDC_CLIENTSECRET`, `CANAREALM_ALERTS_TELEGRAM_BOTTOKEN`, `CANAREALM_ALERTS_SLACK_WEBHOOKURL` |
+| `oidc-client-secret`, `telegram-bot-token`, `slack-webhook-url`, `teams-webhook-url`, `pagerduty-routing-key` | optional, for Pro features | `CANAREALM_UI_OIDC_CLIENTSECRET`, `CANAREALM_ALERTS_TELEGRAM_BOTTOKEN`, `CANAREALM_ALERTS_SLACK_WEBHOOKURL`, `CANAREALM_ALERTS_TEAMS_WEBHOOKURL`, `CANAREALM_ALERTS_PAGERDUTY_ROUTINGKEY` |
+| `metrics-token` | optional, when Prometheus metrics are on ([metrics.md](metrics.md)) | `CANAREALM_METRICS_TOKEN` |
 | `license-key` | optional, the Canarealm Pro license key ([license.md](license.md)) | `CANAREALM_LICENSE_KEY` |
 
 This asks for the values without showing them, makes the bcrypt hash of the administrator password (as in
@@ -244,7 +245,7 @@ port-forward` come from the node and keep working.
 
 ## Pro features
 
-The token canary, Telegram and Slack alerts, Keycloak sign-in, the Pro risk rules and Undo need a
+The token canary, Telegram, Slack, Microsoft Teams and PagerDuty alerts, Keycloak sign-in, the Pro risk rules and Undo need a
 Canarealm Pro license. The key goes into the Secret as `license-key` (see [license.md](license.md));
 without it these features stay off. Their settings go into
 `extraEnv` (see [configuration.md](configuration.md)), their secrets into the optional Secret keys above.

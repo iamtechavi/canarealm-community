@@ -2,7 +2,14 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       show-details: never
+  metrics:
+    enable:
+      disk: false
+  prometheus:
+    metrics:
+      export:
+        enabled: ${canarealm.metrics.enabled:false}

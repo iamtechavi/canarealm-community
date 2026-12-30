@@ -101,11 +101,18 @@ fixtures in `canarealm-app/src/testFixtures/java` (`H2TestDatabase`, `MutableClo
   only (no target for another realm, the objects of a realm only in the `@Bean` methods of
   `SnapshotConfiguration` and `KeycloakClientConfiguration`, `check.FirstRealm` and
   `check.FirstRealmChecks` as the only watched-realms and round classes, with no field or constructor
-  parameter that could hold more realms, no parallel round, no `RealmOverviewSource` in the app), and that
-  packages have no cycles. A control test checks that the same kind of rules do
+  parameter that could hold more realms, no parallel round, no `RealmOverviewSource` in the app), that the
+  open code has no class named after Teams or PagerDuty and none of their protocol words (the events
+  address, the Adaptive Card type, `dedup_key`, `routing_key`), and that packages have no cycles. A control test checks that the same kind of rules do
   report real dependencies. `edition.EditionAutoConfigurationTest` checks the "not in this build" default,
   that a status from an extension module replaces it, that the one-realm defaults exist only with the first
   realm's beans, and that an allowance that says yes still watches one realm.
+- `metrics.MetricsTokenTest`, `metrics.MetricsConfigurationTest`, `metrics.CheckMetricsTest` and
+  `metrics.PrometheusRulesFileTest` (app): the constant-time token, the startup checks (a missing or short
+  token, `management.server.port`), the check counters, and that every rule of
+  `deploy/prometheus/canarealm-rules.yml` has a delay, a severity and a summary and uses only metrics
+  Canarealm exports. `storage.JdbcNotificationOutboxTest` also covers the closing rows of replaced and
+  accepted problems.
 - `check.FirstRealmTest` and `check.FirstRealmChecksTest` (app): one realm never asks the allowance, more
   realms give one warning with the reason, the entries and startup notes; the round checks the first realm,
   skips an overlapping round with the one-realm line and answers on-demand checks only for that realm.
@@ -196,9 +203,14 @@ fixtures in `canarealm-app/src/testFixtures/java` (`H2TestDatabase`, `MutableClo
     problem page and the alert state. It causes a WARNING (a role mapped to the optional `phone` scope),
     accepts it in the interface and checks that its fix sends no "fixed" e-mail, fixes the incident and
     checks the FIXED e-mail, and checks that no lab secret, admin user id or IP address is in any page.
-  - `alert.AlertsIT` also turns Telegram and Slack on in a build without the Pro module, pointed at
-    stand-ins, and checks that they receive nothing and that the startup log says the settings have no
-    effect.
+  - `alert.AlertsIT` also turns Telegram, Slack, Teams and PagerDuty on in a build without the Pro
+    module, pointed at stand-ins, and checks that they receive nothing and that the startup log says the
+    settings have no effect.
+  - `metrics.MetricsEndpointIT` turns metrics on with a token, seeds checks, problems, changes and
+    alerts, and checks the answers of `/actuator/prometheus` (401 without or with a wrong token, also for a
+    signed-in session or a token in the query string; 200 with the token), the strict headers, the metric
+    names and values, that the labels come from the allowed list, and that no secret, address or URL is in
+    the scrape. `WebSecurityIT` checks that the endpoint answers 404 while metrics are off.
   - `RuntimeConfigurationIT` also checks a build without the Pro module: no bean of another module, only
     the three free rules, no chat channel and no Keycloak sign-in, and one log line for every Pro switch
     that is set. With more realms and `all-realms` configured, it watches the first realm only, with
@@ -268,15 +280,16 @@ it to simulate an outage. The lab uses Mailpit instead, because it has a web UI 
 checks (see [alerts.md](alerts.md#testing-with-the-lab-mailpit)). GreenMail logs the recipient addresses it
 creates; tests that check the log for addresses must ignore its own lines.
 
-### Stand-ins for Telegram and Slack
+### Stand-ins for the chat channels
 
-The tests need no real bot token or Slack webhook:
+The tests need no real bot token, Slack webhook, Teams workflow or PagerDuty key:
 
 - The integration tests use `alert.ChatStandIn` (in the test fixtures, `canarealm-app/src/testFixtures/java`,
   shared with extension modules): one JDK
   `com.sun.net.httpserver` server per channel on `127.0.0.1` and a free port. It answers like the real
-  service (`{"ok":true,"result":{"message_id":1}}` for Telegram, `ok` for Slack) and records the path and
-  the JSON body of every request. `AlertsIT` points `canarealm.alerts.telegram.api-url` and
+  service (`{"ok":true,"result":{"message_id":1}}` for Telegram, `ok` for Slack, or any status and body
+  with `ChatStandIn.answering(202, ...)`) and records the path, the query and the JSON body of every
+  request. `AlertsIT` points `canarealm.alerts.telegram.api-url` and
   `canarealm.alerts.slack.webhook-url` (with a made-up `/services/...` path) at the stand-ins, so the test
   can check that nothing at all is sent when the channels are not part of the build.
 - For a manual run against the lab, the small recorder in

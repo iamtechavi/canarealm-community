@@ -340,7 +340,7 @@ Invalid Canarealm Pro configuration (canarealm.canary): canarealm.canary.interva
 A canary that does not pass becomes a problem in the same lifecycle as the change rules (see
 [changes-and-rules.md](changes-and-rules.md#problems)), with rule id `token-canary` and subject key
 `canary:<client id>`. At most one canary problem is open at a time. Its alerts go to every channel that
-is on (e-mail, and with a license Telegram and Slack), through the same outbox as the change alerts:
+is on (e-mail, and with a license Telegram, Slack, Teams and PagerDuty), through the same outbox as the change alerts:
 
 | Situation | Problem | Alert |
 |---|---|---|
@@ -473,7 +473,8 @@ Check that Keycloak runs and is reachable from Canarealm at http://localhost:818
 Canarealm 0.1.0-SNAPSHOT, problem 3, rule token-canary, subject canary:canarealm-canary
 ```
 
-Telegram and Slack get a short form of the same content (see [alerts.md](alerts.md#telegram-and-slack)).
+Telegram, Slack and Teams get a short form of the same content (see [alerts.md](alerts.md#telegram-and-slack)),
+and PagerDuty an alert that resolves with the problem (see [alerts.md](alerts.md#pagerduty)).
 Accepting a canary problem (in the web interface or with `canarealm.problems.accepted`) closes it, but the
 next failing run opens a new one; change `canarealm.canary.expect` instead when the new token content is
 intended. The web interface shows the last runs, the expectations and the last token lifetime on its

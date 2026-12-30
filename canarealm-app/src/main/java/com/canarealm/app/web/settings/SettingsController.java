@@ -133,8 +133,8 @@ public class SettingsController {
     }
 
     private List<Section> sections(ProStatus pro, boolean realmsSection) {
-        List<Section> sections = new ArrayList<>(List.of(keycloak(), checks(), storage(), alerts(pro), canary(pro),
-                rules(pro), accepted(), signIn(pro)));
+        List<Section> sections = new ArrayList<>(List.of(keycloak(), checks(), storage(), alerts(pro), metrics(),
+                canary(pro), rules(pro), accepted(), signIn(pro)));
         if (realmsSection) {
             sections.add(1, realmsSection());
         }
@@ -273,7 +273,8 @@ public class SettingsController {
         List<Row> rows = new ArrayList<>();
         List<Channels.Channel> list = Channels.of(channels, pro);
         AlertProperties.Mail mail = alerts.mail();
-        rows.add(badge("E-mail", list.get(0).state(), "canarealm.alerts.mail.enabled", list.get(0).style()));
+        Channels.Channel email = Channels.find(list, "mail");
+        rows.add(badge("E-mail", email.state(), "canarealm.alerts.mail.enabled", email.style()));
         if (mail.enabled()) {
             rows.add(row("From", Masking.email(mail.from()), "canarealm.alerts.mail.from"));
             rows.add(row("Recipients", mail.to().size() + ": " + mail.to().stream().map(Masking::email)
@@ -284,26 +285,60 @@ public class SettingsController {
             rows.add(row("SMTP login", environment.getProperty("spring.mail.username", "").isBlank() ? "None"
                     : Masking.HIDDEN, "spring.mail.username"));
         }
-        rows.add(proBadge(pro, "Telegram", list.get(1).state(), "canarealm.alerts.telegram.enabled", list.get(1).style()));
-        if (list.get(1).on()) {
+        Channels.Channel telegram = Channels.find(list, "telegram");
+        rows.add(proBadge(pro, "Telegram", telegram.state(), "canarealm.alerts.telegram.enabled", telegram.style()));
+        if (telegram.on()) {
             rows.add(row("Telegram chat", Masking.chatId(environment.getProperty("canarealm.alerts.telegram.chat-id")),
                     "canarealm.alerts.telegram.chat-id"));
             rows.add(row("Telegram bot token", Masking.secret(environment.getProperty("canarealm.alerts.telegram.bot-token")),
                     "canarealm.alerts.telegram.bot-token"));
         }
-        rows.add(proBadge(pro, "Slack", list.get(2).state(), "canarealm.alerts.slack.enabled", list.get(2).style()));
-        if (list.get(2).on()) {
+        Channels.Channel slack = Channels.find(list, "slack");
+        rows.add(proBadge(pro, "Slack", slack.state(), "canarealm.alerts.slack.enabled", slack.style()));
+        if (slack.on()) {
             rows.add(row("Slack webhook", Masking.host(environment.getProperty("canarealm.alerts.slack.webhook-url")),
                     "canarealm.alerts.slack.webhook-url"));
+        }
+        Channels.Channel teams = Channels.find(list, "teams");
+        rows.add(proBadge(pro, "Microsoft Teams", teams.state(), "canarealm.alerts.teams.enabled", teams.style()));
+        if (teams.on()) {
+            rows.add(row("Teams webhook", Masking.host(environment.getProperty("canarealm.alerts.teams.webhook-url")),
+                    "canarealm.alerts.teams.webhook-url"));
+        }
+        Channels.Channel pagerDuty = Channels.find(list, "pagerduty");
+        rows.add(proBadge(pro, "PagerDuty", pagerDuty.state(), "canarealm.alerts.pagerduty.enabled", pagerDuty.style()));
+        if (pagerDuty.on()) {
+            rows.add(row("PagerDuty routing key", Masking.secret(environment.getProperty(
+                    "canarealm.alerts.pagerduty.routing-key")), "canarealm.alerts.pagerduty.routing-key"));
+            String events = environment.getProperty("canarealm.alerts.pagerduty.events-url", "").strip();
+            rows.add(row("PagerDuty events URL", events.isEmpty() ? "PagerDuty's US service (default)" : events,
+                    "canarealm.alerts.pagerduty.events-url"));
+            String source = environment.getProperty("canarealm.alerts.pagerduty.source", "").strip();
+            rows.add(row("PagerDuty source", source.isEmpty() ? "The Keycloak host (default)" : source,
+                    "canarealm.alerts.pagerduty.source"));
         }
         rows.add(row("Sending", formats.every(alerts.sender().interval()) + ", up to " + alerts.sender().maxAttempts()
                 + " attempts per alert", "canarealm.alerts.sender.interval"));
         if (pro.installed()) {
             String publicUrl = environment.getProperty("canarealm.public-url", "").strip();
-            rows.add(row("Public URL", publicUrl.isEmpty() ? "Not set: Telegram and Slack messages have no \"Open"
-                    + " problem\" button" : publicUrl, "canarealm.public-url"));
+            rows.add(row("Public URL", publicUrl.isEmpty() ? "Not set: chat messages and Teams cards have no \"Open"
+                    + " problem\" button, and PagerDuty incidents have no link" : publicUrl, "canarealm.public-url"));
         }
         return new Section("alerts", "Alerts", rows);
+    }
+
+    private Section metrics() {
+        List<Row> rows = new ArrayList<>();
+        boolean on = environment.getProperty("canarealm.metrics.enabled", Boolean.class, false);
+        rows.add(badge("Prometheus endpoint", on ? "On" : "Off", "canarealm.metrics.enabled", on ? "ok" : "neutral"));
+        if (on) {
+            String base = environment.getProperty("management.endpoints.web.base-path", "/actuator");
+            rows.add(row("Address", base + "/prometheus on port " + environment.getProperty("server.port", "8080")
+                    + ", bearer token required", "canarealm.metrics.enabled"));
+            rows.add(row("Token", Masking.secret(environment.getProperty("canarealm.metrics.token")),
+                    "canarealm.metrics.token"));
+        }
+        return new Section("metrics", "Metrics", rows);
     }
 
     private Section canary(ProStatus pro) {
